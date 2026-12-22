@@ -6949,7 +6949,7 @@ with sekme2:
             else:
                 yarin_durum.update(label="⚠️ Güçlü açılış adayı bulunamadı", state="complete", expanded=False)
                 st.warning("Bugün kapanış gücü ve hacim şartlarını sağlayan aday çıkmadı.")
-# ==================== PARÇA 26 / 26 (KISIM 2C-2 - GERÇEK SABAH 10:00 AÇILIŞ DOĞRULAMASI) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-2 - GERÇEK SABAH 10:00 AÇILIŞ DOĞRULAMA) ====================
     def _gercek_sabah_acilis_getir(h_kod):
         """borsapy 1 dakikalık seans verisinden o günkü gerçek sabah 10:00 açılış fiyatını döner."""
         def _cek_1m():
@@ -7020,7 +7020,6 @@ with sekme2:
                                     if not sonraki_gunler.empty:
                                         gercek_fiyat = float(sonraki_gunler["Open"].iat[0])
 
-                            # 2. Yedek: Aynı gün seans açıldıysa borsapy 1dk ilk barından gerçek sabah 10:00 açılışını al
                             if gercek_fiyat is None and seans_acik_mi_d and t_tarih < bugun_str:
                                 gercek_fiyat = _gercek_sabah_acilis_getir(h_kod)
 
@@ -7044,23 +7043,23 @@ with sekme2:
                         st.success(f"✅ **{guncellenen_sayac}** hissenin ertesi gün gerçek açılış sonucu doğrulandı!")
                     else:
                         st.info("Ertesi işlem günü henüz açılmadığı için yeni açılış verisi oluşmamış.")
-
+# ==================== PARÇA 26 / 26 (KISIM 2C-3 - TAM SIĞAN TABLO & CANLI SEANS İZLEYİCİ) ====================
     if "yarin_acilis_df" in st.session_state and not st.session_state["yarin_acilis_df"].empty:
-        df_ya = st.session_state["yarin_acilis_df"]
+        df_ya = st.session_state["yarin_acilis_df"].copy()
         st.success(f"🌅 Ertesi sabah pozitif açılış ihtimali en yüksek **{len(df_ya)}** hisse sıralandı:")
         st.dataframe(
             df_ya,
             use_container_width=True,
             hide_index=True,
             column_config={
-                "Sıra": st.column_config.NumberColumn("#", format="%d", width=36),
-                "Hisse": st.column_config.TextColumn("Hisse", width=68),
-                "Kapanış (₺)": st.column_config.NumberColumn("Kapanış", format="%.2f ₺"),
-                "Günlük (%)": st.column_config.NumberColumn("Günlük (%)", format="%.2f%%"),
-                "Açılış Puanı": st.column_config.ProgressColumn("🏆 Açılış Puanı", min_value=0, max_value=100, format="%d"),
-                "Pozitif Açılış Olasılığı (%)": st.column_config.NumberColumn("🎯 Pozitif Açılış Olasılığı", format="%.1f%%"),
-                "Hacim Katı": st.column_config.NumberColumn("Hacim", format="%.2fx"),
-                "Tahmin Sebepleri": st.column_config.TextColumn("📋 Neden Pozitif Açılabilir?", width="large")
+                "Sıra": st.column_config.NumberColumn("#", format="%d", width=32),
+                "Hisse": st.column_config.TextColumn("Hisse", width=62),
+                "Kapanış (₺)": st.column_config.NumberColumn("Kapanış", format="%.2f ₺", width=78),
+                "Günlük (%)": st.column_config.NumberColumn("Günlük (%)", format="%.2f%%", width=78),
+                "Açılış Puanı": st.column_config.ProgressColumn("🏆 Açılış Puanı", min_value=0, max_value=100, format="%d", width=110),
+                "Pozitif Açılış Olasılığı (%)": st.column_config.NumberColumn("🎯 Olasılık", format="%.1f%%", width=78),
+                "Hacim Katı": st.column_config.NumberColumn("Hacim", format="%.2fx", width=65),
+                "Tahmin Sebepleri": st.column_config.TextColumn("📋 Neden Pozitif Açılabilir?", width=480)
             }
         )
 
@@ -7078,7 +7077,14 @@ with sekme2:
         ym3.metric("Pozitif Açılış Başarı Oranı", f"%{basari_yg_oran:.1f}" if top_tamam > 0 else "Ertesi Gün Bekleniyor")
 
         with st.expander("📜 Yarın Açılış Tahmin Geçmişi & Doğrulama Tablosu", expanded=True):
-            st.dataframe(df_yg, use_container_width=True, hide_index=True)
+            st.dataframe(
+                df_yg,
+                use_container_width=True,
+                hide_index=True,
+                column_config={
+                    "Tahmin Sebepleri": st.column_config.TextColumn("Tahmin Sebepleri", width=480)
+                }
+            )
             yd1, yd2 = st.columns(2)
             with yd1:
                 st.download_button(
