@@ -1,4 +1,4 @@
-# ==================== PARÇA 1 / 26 (GÜNCEL v20.3 - NORMAL YAZI BOYUTU) ====================
+# ==================== PARÇA 1 / 26 (GÜNCEL v20.6 - BİR TIK BÜYÜK YAZI BOYUTU) ====================
 import streamlit as st
 import borsapy as bp
 import yfinance as yf
@@ -25,12 +25,15 @@ except Exception:
 warnings.filterwarnings("ignore")
 
 st.set_page_config(
-    page_title="Ünalın BIST Robotu Pro v20.3",
+    page_title="Ünalın BIST Robotu Pro v20.6",
     layout="wide"
 )
-st.title("📈 Ünalın BIST Robotu Pro v20.3")
+st.title("📈 Ünalın BIST Robotu Pro v20.6")
 st.markdown("""
 <style>
+html {
+    font-size: 17.5px !important;
+}
 html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="stMetricValue"] {
     font-family: "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", sans-serif !important;
 }
@@ -39,15 +42,30 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="st
     padding-left: 1.2rem !important;
     padding-right: 1.2rem !important;
 }
+[data-testid="stMarkdownContainer"] p,
+[data-testid="stMarkdownContainer"] li,
+[data-testid="stWidgetLabel"] p,
+button[data-baseweb="tab"] p,
+[data-testid="stExpander"] summary p {
+    font-size: 1.04rem !important;
+    line-height: 1.55 !important;
+}
+button[kind="primary"], button[kind="secondary"] {
+    font-size: 1.03rem !important;
+}
 [data-testid="stAlert"], [data-testid="stAlert"] > div, [data-testid="stAlert"] p, [data-testid="stAlert"] div {
     max-width: 100% !important;
     white-space: normal !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
     overflow: visible !important;
+    font-size: 1.02rem !important;
+}
+[data-testid="stMetricLabel"] p {
+    font-size: 0.96rem !important;
 }
 [data-testid="stMetricValue"] {
-    font-size: 1.35rem !important;
+    font-size: 1.48rem !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
@@ -103,22 +121,22 @@ def fiyat_karti_goster(baslik, fiyat, yuzde, onceki=None):
     onceki_html = ""
     if onceki is not None:
         onceki_html = (
-            "<div style='color:var(--text-color);opacity:0.82;font-size:0.85rem;"
+            "<div style='color:var(--text-color);opacity:0.85;font-size:0.92rem;"
             "margin-top:6px;'>Önceki Kapanış: "
             f"<b>{onceki:.2f} ₺</b></div>"
         )
 
     st.markdown(f"""
     <div style="padding: 6px 0;">
-        <div style="font-size:0.88rem;color:var(--text-color);opacity:0.75;
+        <div style="font-size:0.95rem;color:var(--text-color);opacity:0.78;
             margin-bottom:4px;">{baslik}</div>
-        <div style="font-size:2.0rem;font-weight:700;
+        <div style="font-size:2.15rem;font-weight:700;
             color:var(--text-color);line-height:1.15;">
             {fiyat:.2f} ₺</div>
         <div style="display:inline-block;
             background-color:{arka};color:{renk};
-            padding:3px 10px;border-radius:14px;
-            font-size:0.9rem;font-weight:600;
+            padding:4px 11px;border-radius:14px;
+            font-size:0.96rem;font-weight:600;
             margin-top:6px;">{isaret}</div>
         {onceki_html}
     </div>
@@ -138,11 +156,11 @@ def sinyal_karti_goster(baslik, sinyal_metin):
 
     st.markdown(f"""
     <div style="padding: 6px 0;">
-        <div style="font-size:0.88rem;color:var(--text-color);opacity:0.75;
+        <div style="font-size:0.95rem;color:var(--text-color);opacity:0.78;
             margin-bottom:6px;">{baslik}</div>
         <div style="background-color:{arka};border-left:4px solid {renk};
-            color:{renk};padding:8px 10px;border-radius:8px;
-            font-size:1.0rem;font-weight:700;line-height:1.3;
+            color:{renk};padding:9px 12px;border-radius:8px;
+            font-size:1.08rem;font-weight:700;line-height:1.35;
             white-space:normal;word-break:break-word;">
             {metin}
         </div>
@@ -200,7 +218,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     mevcut_df.to_csv(kayit_dosyasi, index=False)
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
-    return mesaj        
+    return mesaj
 # ==================== PARÇA 2 / 26 (GÜNCEL v18.0 - TEK HAVUZ RAM KORUMALI) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
