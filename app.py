@@ -1748,7 +1748,7 @@ def liste_getir():
         _kod_ekle(kod)
 
     return sorted(hisseler), temel_sozluk
-# ==================== PARÇA 9 / 26 (GÜNCEL v14.6 - HIZLI 1S ONAY & KONTROL ZEKÂSI) ====================
+# ==================== PARÇA 9 / 26 (GÜNCEL v20.8 - ÇİFTE CEZA ÖNLEYİCİ KONTROL ZEKÂSI) ====================
 def haftalik_mumlara_donustur(df_gunluk):
     """
     Orta ve Uzun Vade analizinde günlük gürültüyü temizlemek için
@@ -1839,8 +1839,8 @@ def gun_ici_coklu_onay_kontrol_et(temiz_kod, sadece_1h=True):
 
 
 def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
-    """Ana indikatörleri tekrar puanlamadan yalnızca yapısal direnç,
-    hacim teyidi, mum fitil kalitesi ve uyumsuzluk risklerini denetler.
+    """Ana skorda puanlanan verileri tekrar cezalandırmadan yalnızca mum fitil kalitesi,
+    Risk/Ödül dengesi ve yapısal kırılım temizliğini denetler.
     """
     sonuc = {
         "Kontrol Zekası Puanı": 0,
@@ -1864,16 +1864,21 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
     if not np.isfinite(close) or close <= 0:
         return sonuc
 
-    puan, notlar = 30, []
+    puan, notlar = 42, []
 
     bar_aralik = max(high_p - low_p, 1e-9)
     ust_fitil_oran = (high_p - max(close, open_p)) / bar_aralik
-    if close >= open_p and ust_fitil_oran <= 0.30:
-        puan += 16
+    alt_fitil_oran = (min(close, open_p) - low_p) / bar_aralik
+
+    if close >= open_p and ust_fitil_oran <= 0.28:
+        puan += 18
         notlar.append("Kapanış zirveye yakın (temiz mum)")
     elif ust_fitil_oran > 0.55:
-        puan -= 10
+        puan -= 12
         notlar.append("Uzun üst fitil (satış baskısı)")
+    elif alt_fitil_oran >= 0.50 and close >= open_p:
+        puan += 12
+        notlar.append("Alttan alıcı tepkili mum")
 
     hacim_orani = None
     try:
@@ -1882,14 +1887,13 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
         if ort > 0:
             hacim_orani = float(vol.iloc[-1]) / ort
             if hacim_orani >= 1.4:
-                puan += 18
-                notlar.append("Hacim teyitli")
-            elif hacim_orani >= 0.95:
                 puan += 10
+                notlar.append("Hacim teyitli")
+            elif hacim_orani >= 0.90:
+                puan += 5
                 notlar.append("Hacim dengeli")
             else:
-                puan -= 6
-                notlar.append("Hacim zayıf")
+                notlar.append("Hacim ortalamanın altında")
     except Exception:
         pass
 
@@ -1899,14 +1903,14 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
         if diren > 0:
             diren_uzaklik = (diren - close) / close * 100
             if diren_uzaklik >= 4.5:
-                puan += 18
+                puan += 12
                 notlar.append("Direnç önü açık")
             elif diren_uzaklik < 0:
-                puan += 12
+                puan += 10
                 notlar.append("20 günlük zirve aşılmış")
             elif diren_uzaklik < 1.5:
-                puan -= 8
-                notlar.append("Dirence çok yakın")
+                puan -= 4
+                notlar.append("Dirence yakın")
     except Exception:
         pass
 
@@ -1914,9 +1918,12 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
     try:
         rr_val = float(rr_str.split(":")[-1].strip())
         if rr_val >= 1.8:
-            puan += 12
+            puan += 16
             notlar.append("Risk/Ödül avantajlı")
-        elif rr_val < 1.2:
+        elif rr_val >= 1.3:
+            puan += 8
+            notlar.append("Risk/Ödül dengeli")
+        elif rr_val < 1.15:
             puan -= 8
             notlar.append("Risk/Ödül dar")
     except Exception:
@@ -1925,11 +1932,11 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
     uyum_txt = str(analiz_bilgisi.get("Uyumsuzluk", "Yok"))
     negatif_uyum_var = "Negatif Uyumsuzluk" in uyum_txt
     if "Pozitif Uyumsuzluk" in uyum_txt:
-        puan += 8
+        puan += 6
         notlar.append("Pozitif Uyumsuzluk")
     elif negatif_uyum_var:
-        puan -= 10
-        notlar.append("Negatif Uyumsuzluk uyarısı")
+        puan -= 4
+        notlar.append("Negatif Uyumsuzluk notu")
 
     ozet_txt = str(analiz_bilgisi.get("Robot Özeti", ""))
     tedbir_riski_var = "VBTS" in ozet_txt
@@ -3967,7 +3974,7 @@ def hisse_analiz_et(
             )
 
     return sonuc_dict, df
-# ==================== PARÇA 17 / 26 (GÜNCEL v20.7 - BÜYÜK & KESİLMEYEN GRAFİK YAZILARI) ====================
+# ==================== PARÇA 17 / 26 (GÜNCEL v20.8 - BÜYÜK & KESİLMEYEN GRAFİK YAZILARI) ====================
 def grafik_ciz(sembol, df, satir_bilgi, sira_no, haftalik_mod=False):
     if haftalik_mod and df is not None and len(df) >= 35:
         df_plot = haftalik_mumlara_donustur(df).tail(60).copy()
@@ -6942,7 +6949,23 @@ with sekme2:
             else:
                 yarin_durum.update(label="⚠️ Güçlü açılış adayı bulunamadı", state="complete", expanded=False)
                 st.warning("Bugün kapanış gücü ve hacim şartlarını sağlayan aday çıkmadı.")
-# ==================== PARÇA 26 / 26 (KISIM 2C-2 - ANLIK DOĞRULAMA & CANLI SEANS) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-2 - GERÇEK SABAH 10:00 AÇILIŞ DOĞRULAMASI) ====================
+    def _gercek_sabah_acilis_getir(h_kod):
+        """borsapy 1 dakikalık seans verisinden o günkü gerçek sabah 10:00 açılış fiyatını döner."""
+        def _cek_1m():
+            t = bp.Ticker(h_kod)
+            d1m = t.history(period="1d", interval="1m")
+            if d1m is not None and not d1m.empty:
+                d1m.columns = [str(c).title() for c in d1m.columns]
+                if "Open" in d1m.columns:
+                    d1m = d1m.dropna(subset=["Open"])
+                    if not d1m.empty:
+                        ilk_acilis = float(d1m["Open"].iat[0])
+                        if ilk_acilis > 0:
+                            return ilk_acilis
+            return None
+        return _zaman_asimli_calistir(_cek_1m, sure=3.0, varsayilan=None)
+
     if yarin_dogrula_btn:
         df_kontrol = st.session_state.yarin_gecmis_df.copy()
         if df_kontrol.empty:
@@ -6952,13 +6975,18 @@ with sekme2:
             if bekleyenler.empty:
                 st.info("Tüm kayıtlı tahminlerin ertesi gün açılış sonuçları zaten doğrulanmış.")
             else:
-                with st.spinner("📊 Ertesi gün gerçek açılış ve anlık seans fiyatları kontrol ediliyor..."):
+                with st.spinner("📊 Ertesi gün gerçek sabah 10:00 açılış fiyatları kontrol ediliyor..."):
                     turk_kaynak_fiyat_getir.clear()
                     bekleyen_kodlar = sorted({f"{h}.IS" for h in bekleyenler["Hisse"].dropna()})
-                    veri_dogrula = yf.download(
-                        bekleyen_kodlar, period="10d", group_by="ticker",
-                        auto_adjust=True, progress=False, threads=True, timeout=10
-                    )
+                    veri_dogrula = None
+                    try:
+                        veri_dogrula = yf.download(
+                            bekleyen_kodlar, period="10d", group_by="ticker",
+                            auto_adjust=True, progress=False, threads=True, timeout=10
+                        )
+                    except Exception:
+                        veri_dogrula = None
+
                     tz_ist_d = pytz.timezone("Europe/Istanbul")
                     simdi_d = datetime.now(tz_ist_d)
                     bugun_str = simdi_d.strftime("%Y-%m-%d")
@@ -6977,28 +7005,24 @@ with sekme2:
                                 continue
 
                             gercek_fiyat = None
-                            if len(bekleyen_kodlar) == 1:
-                                d_h = veri_dogrula
-                            elif isinstance(veri_dogrula.columns, pd.MultiIndex) and s_tam in veri_dogrula.columns.get_level_values(0):
-                                d_h = veri_dogrula[s_tam]
-                            else:
-                                d_h = None
+                            if veri_dogrula is not None and not veri_dogrula.empty:
+                                if len(bekleyen_kodlar) == 1:
+                                    d_h = veri_dogrula
+                                elif isinstance(veri_dogrula.columns, pd.MultiIndex) and s_tam in veri_dogrula.columns.get_level_values(0):
+                                    d_h = veri_dogrula[s_tam]
+                                else:
+                                    d_h = None
 
-                            if d_h is not None and not d_h.empty and isinstance(d_h.index, pd.DatetimeIndex):
-                                d_h = d_h.dropna(subset=["Open"])
-                                tarih_str_idx = d_h.index.strftime("%Y-%m-%d")
-                                sonraki_gunler = d_h[tarih_str_idx > t_tarih]
-                                if not sonraki_gunler.empty:
-                                    gercek_fiyat = float(sonraki_gunler["Open"].iat[0])
+                                if d_h is not None and not d_h.empty and isinstance(d_h.index, pd.DatetimeIndex):
+                                    d_h = d_h.dropna(subset=["Open"])
+                                    tarih_str_idx = d_h.index.strftime("%Y-%m-%d")
+                                    sonraki_gunler = d_h[tarih_str_idx > t_tarih]
+                                    if not sonraki_gunler.empty:
+                                        gercek_fiyat = float(sonraki_gunler["Open"].iat[0])
 
-                            # Gece yarısından sonra kaydedilen tahminler veya gecikmeli barlar için anlık Türk kaynağı kontrolü
-                            if gercek_fiyat is None and seans_acik_mi_d and t_tarih <= bugun_str:
-                                tr_son, tr_onc, _ = turk_kaynak_fiyat_getir(h_kod, harici_api_url)
-                                if tr_son and tr_son > 0:
-                                    if tr_onc and abs(float(tr_onc) - kap_f) <= (kap_f * 0.015):
-                                        gercek_fiyat = float(tr_son)
-                                    elif t_tarih < bugun_str:
-                                        gercek_fiyat = float(tr_son)
+                            # 2. Yedek: Aynı gün seans açıldıysa borsapy 1dk ilk barından gerçek sabah 10:00 açılışını al
+                            if gercek_fiyat is None and seans_acik_mi_d and t_tarih < bugun_str:
+                                gercek_fiyat = _gercek_sabah_acilis_getir(h_kod)
 
                             if gercek_fiyat is not None and gercek_fiyat > 0:
                                 fark_yz = ((gercek_fiyat - kap_f) / kap_f) * 100.0
@@ -7017,7 +7041,7 @@ with sekme2:
                     df_kontrol.to_csv(yarin_kayit_dosyasi, index=False)
                     st.session_state.yarin_gecmis_df = df_kontrol
                     if guncellenen_sayac > 0:
-                        st.success(f"✅ **{guncellenen_sayac}** hissenin ertesi gün açılış sonucu doğrulandı!")
+                        st.success(f"✅ **{guncellenen_sayac}** hissenin ertesi gün gerçek açılış sonucu doğrulandı!")
                     else:
                         st.info("Ertesi işlem günü henüz açılmadığı için yeni açılış verisi oluşmamış.")
 
