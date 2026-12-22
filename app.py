@@ -1,4 +1,4 @@
-# ==================== PARÇA 1 / 26 (GÜNCEL v20.6 - BİR TIK BÜYÜK YAZI BOYUTU) ====================
+# ==================== PARÇA 1 / 26 (GÜNCEL v20.7 - NORMAL ARAYÜZ YAZI BOYUTU) ====================
 import streamlit as st
 import borsapy as bp
 import yfinance as yf
@@ -25,15 +25,12 @@ except Exception:
 warnings.filterwarnings("ignore")
 
 st.set_page_config(
-    page_title="Ünalın BIST Robotu Pro v20.6",
+    page_title="Ünalın BIST Robotu Pro v20.7",
     layout="wide"
 )
-st.title("📈 Ünalın BIST Robotu Pro v20.6")
+st.title("📈 Ünalın BIST Robotu Pro v20.7")
 st.markdown("""
 <style>
-html {
-    font-size: 17.5px !important;
-}
 html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="stMetricValue"] {
     font-family: "Segoe UI", "Segoe UI Emoji", "Segoe UI Symbol", "Apple Color Emoji", "Noto Color Emoji", sans-serif !important;
 }
@@ -42,30 +39,15 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="st
     padding-left: 1.2rem !important;
     padding-right: 1.2rem !important;
 }
-[data-testid="stMarkdownContainer"] p,
-[data-testid="stMarkdownContainer"] li,
-[data-testid="stWidgetLabel"] p,
-button[data-baseweb="tab"] p,
-[data-testid="stExpander"] summary p {
-    font-size: 1.04rem !important;
-    line-height: 1.55 !important;
-}
-button[kind="primary"], button[kind="secondary"] {
-    font-size: 1.03rem !important;
-}
 [data-testid="stAlert"], [data-testid="stAlert"] > div, [data-testid="stAlert"] p, [data-testid="stAlert"] div {
     max-width: 100% !important;
     white-space: normal !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
     overflow: visible !important;
-    font-size: 1.02rem !important;
-}
-[data-testid="stMetricLabel"] p {
-    font-size: 0.96rem !important;
 }
 [data-testid="stMetricValue"] {
-    font-size: 1.48rem !important;
+    font-size: 1.35rem !important;
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
@@ -121,22 +103,22 @@ def fiyat_karti_goster(baslik, fiyat, yuzde, onceki=None):
     onceki_html = ""
     if onceki is not None:
         onceki_html = (
-            "<div style='color:var(--text-color);opacity:0.85;font-size:0.92rem;"
+            "<div style='color:var(--text-color);opacity:0.82;font-size:0.85rem;"
             "margin-top:6px;'>Önceki Kapanış: "
             f"<b>{onceki:.2f} ₺</b></div>"
         )
 
     st.markdown(f"""
     <div style="padding: 6px 0;">
-        <div style="font-size:0.95rem;color:var(--text-color);opacity:0.78;
+        <div style="font-size:0.88rem;color:var(--text-color);opacity:0.75;
             margin-bottom:4px;">{baslik}</div>
-        <div style="font-size:2.15rem;font-weight:700;
+        <div style="font-size:2.0rem;font-weight:700;
             color:var(--text-color);line-height:1.15;">
             {fiyat:.2f} ₺</div>
         <div style="display:inline-block;
             background-color:{arka};color:{renk};
-            padding:4px 11px;border-radius:14px;
-            font-size:0.96rem;font-weight:600;
+            padding:3px 10px;border-radius:14px;
+            font-size:0.9rem;font-weight:600;
             margin-top:6px;">{isaret}</div>
         {onceki_html}
     </div>
@@ -156,11 +138,11 @@ def sinyal_karti_goster(baslik, sinyal_metin):
 
     st.markdown(f"""
     <div style="padding: 6px 0;">
-        <div style="font-size:0.95rem;color:var(--text-color);opacity:0.78;
+        <div style="font-size:0.88rem;color:var(--text-color);opacity:0.75;
             margin-bottom:6px;">{baslik}</div>
         <div style="background-color:{arka};border-left:4px solid {renk};
-            color:{renk};padding:9px 12px;border-radius:8px;
-            font-size:1.08rem;font-weight:700;line-height:1.35;
+            color:{renk};padding:8px 10px;border-radius:8px;
+            font-size:1.0rem;font-weight:700;line-height:1.3;
             white-space:normal;word-break:break-word;">
             {metin}
         </div>
@@ -3985,7 +3967,7 @@ def hisse_analiz_et(
             )
 
     return sonuc_dict, df
-# ==================== PARÇA 17 / 26 (GÜNCEL) ====================
+# ==================== PARÇA 17 / 26 (GÜNCEL v20.7 - BÜYÜK & KESİLMEYEN GRAFİK YAZILARI) ====================
 def grafik_ciz(sembol, df, satir_bilgi, sira_no, haftalik_mod=False):
     if haftalik_mod and df is not None and len(df) >= 35:
         df_plot = haftalik_mumlara_donustur(df).tail(60).copy()
@@ -4110,21 +4092,21 @@ def grafik_ciz(sembol, df, satir_bilgi, sira_no, haftalik_mod=False):
         y=h1, line_dash="dash", line_color="#69f0ae",
         annotation_text=f"Hedef 1: {h1} ₺",
         annotation_position="top right",
-        annotation_font=dict(size=10, color="#69f0ae"),
+        annotation_font=dict(size=12, color="#69f0ae"),
         row=1, col=1
     )
     fig.add_hline(
         y=h2, line_dash="dash", line_color="#00b0ff",
         annotation_text=f"Hedef 2: {h2} ₺",
         annotation_position="top right",
-        annotation_font=dict(size=10, color="#00b0ff"),
+        annotation_font=dict(size=12, color="#00b0ff"),
         row=1, col=1
     )
     fig.add_hline(
         y=sl, line_dash="dot", line_color="#ff9800",
         annotation_text=f"Stop: {sl} ₺",
         annotation_position="bottom right",
-        annotation_font=dict(size=10, color="#ff9800"),
+        annotation_font=dict(size=12, color="#ff9800"),
         row=1, col=1
     )
 
@@ -4158,9 +4140,10 @@ def grafik_ciz(sembol, df, satir_bilgi, sira_no, haftalik_mod=False):
                 f"<sup>{sinyal_adi} | Kalite: {kalite_deger}/100 | Skor: {skor_deger} | "
                 f"Güven: {guven_deger}{ek_etiket}</sup>"
             ),
-            y=0.93,
-            x=0.01,
-            font=dict(color="white", size=11)
+            y=0.94,
+            x=0.02,
+            xanchor="left",
+            font=dict(color="white", size=15)
         ),
         template="plotly_dark",
         paper_bgcolor="#121212",
@@ -4169,22 +4152,23 @@ def grafik_ciz(sembol, df, satir_bilgi, sira_no, haftalik_mod=False):
         hovermode="x unified",
         dragmode="pan",
         xaxis_rangeslider_visible=False,
-        margin=dict(l=10, r=10, t=95, b=105),
+        margin=dict(l=16, r=12, t=105, b=110),
         legend=dict(
             orientation="h",
             yanchor="top",
             y=-0.16,
             xanchor="left",
             x=0,
-            font=dict(size=9)
+            font=dict(size=11)
         )
     )
-    fig.update_yaxes(title_text="Fiyat (₺)", row=1, col=1, gridcolor="#2d3748")
-    fig.update_yaxes(title_text="Hacim", row=2, col=1, gridcolor="#2d3748")
+    fig.update_yaxes(title_text="Fiyat (₺)", row=1, col=1, gridcolor="#2d3748", title_font=dict(size=12), tickfont=dict(size=11))
+    fig.update_yaxes(title_text="Hacim", row=2, col=1, gridcolor="#2d3748", title_font=dict(size=12), tickfont=dict(size=11))
     fig.update_xaxes(
         type="category",
         nticks=6,
         gridcolor="#2d3748",
+        tickfont=dict(size=11),
         range=[-0.5, len(son_60) + 2.5]
     )
     return fig
@@ -4230,9 +4214,10 @@ def kiyaslama_grafik_ciz(kiyas_grafikler):
     fig.update_layout(
         title=dict(
             text="⚖️ Son 60 Gün Normalize Getiri<br><sup>(%0 Baz Noktası Karşılaştırması)</sup>",
-            x=0.01,
-            y=0.93,
-            font=dict(color="white", size=11)
+            x=0.02,
+            xanchor="left",
+            y=0.94,
+            font=dict(color="white", size=15)
         ),
         template="plotly_dark",
         paper_bgcolor="#121212",
@@ -4240,18 +4225,18 @@ def kiyaslama_grafik_ciz(kiyas_grafikler):
         height=490,
         hovermode="x unified",
         dragmode="pan",
-        margin=dict(l=10, r=10, t=85, b=85),
+        margin=dict(l=16, r=12, t=95, b=90),
         legend=dict(
             orientation="h",
             yanchor="top",
             y=-0.16,
             xanchor="left",
             x=0,
-            font=dict(size=10)
+            font=dict(size=11)
         )
     )
-    fig.update_yaxes(title_text="Getiri (%)", gridcolor="#2d3748")
-    fig.update_xaxes(type="category", nticks=8, gridcolor="#2d3748")
+    fig.update_yaxes(title_text="Getiri (%)", gridcolor="#2d3748", title_font=dict(size=12), tickfont=dict(size=11))
+    fig.update_xaxes(type="category", nticks=8, gridcolor="#2d3748", tickfont=dict(size=11))
     return fig
 # ==================== PARÇA 18 / 26 (KISIM 1 - GÜNCEL v20.5 - TABLO TAM SIĞMA & KUTU KORUMALI) ====================
 def tablo_sutun_sirala(df):
