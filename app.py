@@ -1,4 +1,4 @@
-# ==================== PARÇA 1 / 26 (GÜNCEL v20.7 - NORMAL ARAYÜZ YAZI BOYUTU) ====================
+# ==================== PARÇA 1 / 26 (GÜNCEL v20.8 - TAM IMPORT & PC EKRAN KORUMALI) ====================
 import streamlit as st
 import borsapy as bp
 import yfinance as yf
@@ -25,10 +25,10 @@ except Exception:
 warnings.filterwarnings("ignore")
 
 st.set_page_config(
-    page_title="Ünalın BIST Robotu Pro v21.0",
+    page_title="Ünalın BIST Robotu Pro v20.8",
     layout="wide"
 )
-st.title("📈 Ünalın BIST Robotu Pro v21.0")
+st.title("📈 Ünalın BIST Robotu Pro v20.8")
 st.markdown("""
 <style>
 html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="stMetricValue"] {
@@ -39,18 +39,21 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="st
     padding-left: 1.2rem !important;
     padding-right: 1.2rem !important;
 }
-[data-testid="stAlert"], [data-testid="stAlert"] > div, [data-testid="stAlert"] p, [data-testid="stAlert"] div {
+[data-testid="stAlert"], [data-testid="stAlert"] * {
     max-width: 100% !important;
     white-space: normal !important;
     word-break: break-word !important;
     overflow-wrap: break-word !important;
     overflow: visible !important;
+    text-overflow: clip !important;
 }
-[data-testid="stMetricValue"] {
-    font-size: 1.35rem !important;
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"] p, [data-testid="stMetricDelta"] div {
     white-space: normal !important;
     overflow: visible !important;
     text-overflow: unset !important;
+}
+[data-testid="stMetricValue"] {
+    font-size: 1.35rem !important;
 }
 /* Sağ alttaki Streamlit Cloud taç ve profil simgelerini gizler */
 div[data-testid="stStatusWidget"],
@@ -201,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj
-# ==================== PARÇA 2 / 26 (GÜNCEL v18.0 - TEK HAVUZ RAM KORUMALI) ====================
+# ==================== PARÇA 2 / 26 (GÜNCEL v20.8 - RAM KOTALI ÖNBELLEK) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -213,7 +216,16 @@ def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
         islem.cancel()
         return varsayilan
 
-@st.cache_data(ttl=300, show_spinner=False)
+def _df_ram_kucult(df):
+    """Sayısal sütunları float32'ye çevirerek RAM tüketimini yarıya indirir."""
+    if df is None or df.empty:
+        return df
+    for col in ("Open", "High", "Low", "Close", "Volume"):
+        if col in df.columns:
+            df[col] = pd.to_numeric(df[col], errors="coerce").astype("float32")
+    return df
+
+@st.cache_data(ttl=300, max_entries=12, show_spinner=False)
 def sembol_verisi_indir(temiz_kod, period="2y"):
     """Tekil analiz, kıyaslama ve portföy için hissenin geçmiş OHLCV mum verisini indirir."""
     kod = str(temiz_kod or "").strip().upper().replace(".IS", "")
@@ -233,7 +245,7 @@ def sembol_verisi_indir(temiz_kod, period="2y"):
                 df.columns = df.columns.get_level_values(0)
             df = df.dropna(subset=["Close", "High", "Low", "Open", "Volume"])
             if not df.empty:
-                return df
+                return _df_ram_kucult(df)
     except Exception:
         pass
 
@@ -244,7 +256,7 @@ def sembol_verisi_indir(temiz_kod, period="2y"):
             d.columns = [str(c).title() for c in d.columns]
             gerekli = ["Close", "High", "Low", "Open", "Volume"]
             if all(col in d.columns for col in gerekli):
-                return d.dropna(subset=gerekli)
+                return _df_ram_kucult(d.dropna(subset=gerekli))
         return None
 
     return _zaman_asimli_calistir(_bp_gecmis, sure=4.0, varsayilan=None)
@@ -263,7 +275,7 @@ def _tradingview_tekil_fiyat_cek(temiz_kod):
         pass
     return None, None, 0.0
 
-@st.cache_data(ttl=5, show_spinner=False)
+@st.cache_data(ttl=5, max_entries=30, show_spinner=False)
 def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
     """BIST hisseleri için anlık seans fiyatını çeker."""
     headers = {
@@ -4861,8 +4873,8 @@ with sekme1:
         toplam_sermaye=toplam_sermaye_input,
         risk_yuzde=risk_yuzde_input
     )
-# ==================== PARÇA 21 / 26 (KISIM A1 - GÜNCEL v16.4 - HACİMLİ SIKIŞMA ÖN FİLTRE) ====================
-    @st.cache_data(ttl=600, max_entries=2, show_spinner=False)
+# ==================== PARÇA 21 / 26 (KISIM A1 - GÜNCEL v20.8 - TEK ÖNBELLEK RAM KORUMALI) ====================
+    @st.cache_data(ttl=300, max_entries=1, show_spinner=False)
     def _piyasa_verisi_cek_önbellekli(hisse_listesi_tuple, periyot):
         sonuc_sozluk = {}
         liste = list(hisse_listesi_tuple)
@@ -5232,7 +5244,7 @@ with sekme1:
                                 return None, None
 
                     return satir_dict, islenmis_g_df                                 
-# ==================== PARÇA 21 / 26 (KISIM B2-1 - GÜNCEL v21.1 - EN YAKIN ADAY YEDEK LİSTESİ) ====================
+# ==================== PARÇA 21 / 26 (KISIM B2-1 - GÜNCEL v20.8 - DÜŞÜK BELLEK GRAFİK KAYDI) ====================
                 aday_listesi = df_on_eleme.to_dict("records")
                 dogrulama_baslangic = time.time()
                 with ThreadPoolExecutor(max_workers=3) as havuz:
@@ -5347,17 +5359,19 @@ with sekme1:
                             .reset_index(drop=True)
                         )
 
+                    grafik_sutunlar = [
+                        "Open", "High", "Low", "Close", "Volume",
+                        "ST", "EMA21", "IZ_STOP", "PSAR", "SMA50", "SMA200"
+                    ]
                     secili_grafikler = {}
                     for _, g_satir in df_sonuc.head(grafik_sayisi).iterrows():
                         g_sembol = f"{g_satir.get('Hisse')}.IS"
-                        if g_sembol in dogrulanmis_df_haritasi:
-                            secili_grafikler[g_sembol] = (
-                                dogrulanmis_df_haritasi[g_sembol].tail(180).copy()
-                            )
-                        elif g_sembol in toplu_veri:
-                            secili_grafikler[g_sembol] = (
-                                toplu_veri[g_sembol].tail(180).copy()
-                            )
+                        kaynak_g = dogrulanmis_df_haritasi.get(g_sembol)
+                        if kaynak_g is None:
+                            kaynak_g = toplu_veri.get(g_sembol)
+                        if kaynak_g is not None:
+                            mevcut_kol = [c for c in grafik_sutunlar if c in kaynak_g.columns]
+                            secili_grafikler[g_sembol] = kaynak_g[mevcut_kol].tail(65).copy()
 
                     dogrulanmis_df_haritasi.clear()
                     st.session_state["tarama_son_df"] = df_sonuc
