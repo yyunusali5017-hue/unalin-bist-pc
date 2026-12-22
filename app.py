@@ -7059,7 +7059,7 @@ with sekme2:
                 "Açılış Puanı": st.column_config.ProgressColumn("🏆 Açılış Puanı", min_value=0, max_value=100, format="%d", width=110),
                 "Pozitif Açılış Olasılığı (%)": st.column_config.NumberColumn("🎯 Olasılık", format="%.1f%%", width=78),
                 "Hacim Katı": st.column_config.NumberColumn("Hacim", format="%.2fx", width=65),
-                "Tahmin Sebepleri": st.column_config.TextColumn("📋 Neden Pozitif Açılabilir?", width=480)
+                "Tahmin Sebepleri": st.column_config.TextColumn("📋 Neden Pozitif Açılabilir?", width=650)
             }
         )
 
@@ -7082,7 +7082,7 @@ with sekme2:
                 use_container_width=True,
                 hide_index=True,
                 column_config={
-                    "Tahmin Sebepleri": st.column_config.TextColumn("Tahmin Sebepleri", width=480)
+                    "Tahmin Sebepleri": st.column_config.TextColumn("Tahmin Sebepleri", width=650)
                 }
             )
             yd1, yd2 = st.columns(2)
