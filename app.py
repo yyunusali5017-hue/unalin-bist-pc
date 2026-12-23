@@ -204,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (GÜNCEL v22.8 - TAM ÇALIŞAN CANLI KAYNAK URL'LERİ) ====================
+# ==================== PARÇA 2 / 26 (GÜNCEL v23.6 - TAM ÇALIŞAN CANLI KAYNAK URL'LERİ) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -301,7 +301,7 @@ def _google_finance_canli_cek(temiz_kod, headers):
 
 def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
     try:
-        bp_ana = "https://bigpara." + "hurriyet.com.tr"
+        bp_ana = "https://hurriyet.com.tr"
         bp_url = f"{bp_ana}/api/v1/borsa/hisseyuzeysel/{temiz_kod}"
         r = requests.get(
             bp_url,
@@ -6998,8 +6998,9 @@ with sekme2:
             }
         except Exception:
             return None
-# ==================== PARÇA 26 / 26 (KISIM 2C-1 - GÜNCEL v23.4 - KAP RİSKLİ KESİN ELEMELİ TAM PARÇA) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-1 - GÜNCEL v23.6 - TAM PARÇA) ====================
     if yarin_tara_btn:
+        st.session_state.pop("yarin_acilis_df", None)
         gc.collect()
         yarin_durum = st.status("🌅 Tüm BIST hisseleri yarın açılış potansiyeli için taranıyor...", expanded=True)
         with yarin_durum:
@@ -7046,7 +7047,6 @@ with sekme2:
                 gc.collect()
 
             if y_adaylar:
-                # Puan dilimlerine (50-64, 65-74, 75+) göre gerçek geçmiş başarı kalibrasyonu
                 df_gecmis_kal = st.session_state.get("yarin_gecmis_df", pd.DataFrame())
                 dilim_gercek_oranlar = {}
                 if not df_gecmis_kal.empty and "Sonuç" in df_gecmis_kal.columns and "Açılış Puanı" in df_gecmis_kal.columns:
@@ -7069,7 +7069,6 @@ with sekme2:
                     kod_k = aday_item["Hisse"]
                     p_mevcut = int(aday_item["Açılış Puanı"])
 
-                    # Endeks ve sektör kapanış momentumu desteği
                     if xu_degisim >= 0.80:
                         p_mevcut += 3
                     elif xu_degisim <= -1.20:
@@ -7089,7 +7088,6 @@ with sekme2:
                     for hb in haberler_kap:
                         b_kucuk = hb.get("baslik", "").lower()
                         if any(rk in b_kucuk for rk in risk_kelimeler):
-                            # KAP riskli bildirimi olan hisseyi puanı kaç olursa olsun yarın açılış listesinden doğrudan ele
                             return None
                         elif any(pk in b_kucuk for pk in poz_kelimeler):
                             p_mevcut = min(100, p_mevcut + 4)
