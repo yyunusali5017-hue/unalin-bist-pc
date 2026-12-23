@@ -4290,7 +4290,7 @@ def kiyaslama_grafik_ciz(kiyas_grafikler):
     fig.update_yaxes(title_text="Getiri (%)", gridcolor="#2d3748", title_font=dict(size=12), tickfont=dict(size=11))
     fig.update_xaxes(type="category", nticks=8, gridcolor="#2d3748", tickfont=dict(size=11))
     return fig
-# ==================== PARÇA 18 / 26 (KISIM 1 - GÜNCEL v22.5 - KESİLMEYEN MOBİL ETİKETLER) ====================
+# ==================== PARÇA 18 / 26 (KISIM 1 - v25.2 - BİLANÇO SİMGE DÜZELTMESİ) ====================
 def tablo_sutun_sirala(df):
     """En başa Sıra numarası ekler; yanına Hisse, Karar / Sinyal ve fiyat sütunlarını getirir."""
     if df is None or df.empty:
@@ -4374,6 +4374,10 @@ def tablo_sade_gorunum_al(df):
     df_sade = df[mevcut].copy()
     if "Karar / Sinyal" in df_sade.columns:
         df_sade["Karar / Sinyal"] = df_sade["Karar / Sinyal"].apply(_mobil_karar_kisalt)
+    if "Bilanço Durumu" in df_sade.columns:
+        df_sade["Bilanço Durumu"] = df_sade["Bilanço Durumu"].apply(
+            lambda x: pc_simge_duzelt(str(x)) if pd.notna(x) else "-"
+        )
     if "Kademeli Satış Planı" in df_sade.columns:
         df_sade["Kademeli Satış Planı"] = df_sade["Kademeli Satış Planı"].apply(
             lambda x: pc_simge_duzelt(
@@ -4547,19 +4551,19 @@ def tablo_stil_uygula(df, *args, **kwargs):
             ).round(1)
 
     return df_temiz
-# ==================== PARÇA 19 / 26 (GÜNCEL v22.5 - KARAR SÜTUNU TAM SIĞMA) ====================
+# ==================== PARÇA 19 / 26 (v25.2 - BİLANÇO & ROBOT YORUMU TAM SIĞMA) ====================
 def sutun_ayarlari_getir():
     return {
-        "Sıra": st.column_config.NumberColumn("#", format="%d", width=26),
-        "Hisse": st.column_config.TextColumn("Hisse", width=50),
+        "Sıra": st.column_config.NumberColumn("#", format="%d", width=28),
+        "Hisse": st.column_config.TextColumn("Hisse", width=55),
         "Karar / Sinyal": st.column_config.TextColumn("Karar / Sinyal", width=215),
-        "Güncel Fiyat": st.column_config.NumberColumn("Fiyat", format="%.2f₺", width=62),
+        "Güncel Fiyat": st.column_config.NumberColumn("Fiyat", format="%.2f₺", width=65),
         "Önceki Fiyat": st.column_config.NumberColumn("Önceki Fiyat", format="%.2f ₺"),
-        "Günlük (%)": st.column_config.NumberColumn("%", format="%.1f%%", width=48),
+        "Günlük (%)": st.column_config.NumberColumn("%", format="%.1f%%", width=52),
         "Dirence Uzaklık (%)": st.column_config.NumberColumn("Dirence Uzaklık (%)", format="%.2f%%"),
         "Hacim Oranı": st.column_config.NumberColumn("Hacim Oranı", format="%.2fx"),
-        "Önerilen Lot": st.column_config.NumberColumn("Önerilen Lot", format="%d"),
-        "Kademeli Satış Planı": st.column_config.TextColumn("📋 Kademeli Satış Planı", width="medium"),
+        "Önerilen Lot": st.column_config.NumberColumn("Önerilen Lot", format="%d", width=75),
+        "Kademeli Satış Planı": st.column_config.TextColumn("📋 Kademeli Satış Planı", width=240),
         "Kalite Endeksi": st.column_config.ProgressColumn("🏆 Kalite Endeksi", min_value=0, max_value=100, format="%d"),
         "Skor": st.column_config.ProgressColumn("Teknik/Temel Skor", min_value=0, max_value=100, format="%d"),
         "Güven Puanı": st.column_config.ProgressColumn("Güven Puanı", min_value=0, max_value=100, format="%d"),
@@ -4567,10 +4571,10 @@ def sutun_ayarlari_getir():
         "Sektör Gücü (%)": st.column_config.TextColumn("Sektör Göreli Güç", width="small"),
         "Uyumsuzluk": st.column_config.TextColumn("RSI/MFI Uyumsuzluk", width="small"),
         "Mum Formasyonu": st.column_config.TextColumn("Mum Formasyonu", width="small"),
-        "Bilanço Durumu": st.column_config.TextColumn("Bilanço Durumu", width="small"),
+        "Bilanço Durumu": st.column_config.TextColumn("Bilanço", width=85),
         "Geçmiş Başarı": st.column_config.TextColumn("Geçmiş Başarı & KF", width="medium"),
         "Ort. Sinyal Getiri (%)": st.column_config.NumberColumn("Ort. Sinyal Getiri (%)", format="%.2f%%"),
-        "F/K": st.column_config.NumberColumn("F/K", format="%.2f"),
+        "F/K": st.column_config.NumberColumn("F/K", format="%.2f", width=55),
         "PD/DD": st.column_config.NumberColumn("PD/DD", format="%.2f"),
         "ROE (%)": st.column_config.NumberColumn("ROE (%)", format="%.2f%%"),
         "Borç/Özsermaye (%)": st.column_config.NumberColumn("Borç/Özsermaye (%)", format="%.2f%%"),
@@ -4583,13 +4587,13 @@ def sutun_ayarlari_getir():
         "Aroon (Up/Down)": st.column_config.TextColumn("Aroon (Up/Down)", width="small"),
         "CMF Para Girişi": st.column_config.NumberColumn("CMF Para Girişi", format="%.2f"),
         "Kâr/Zarar (%)": st.column_config.NumberColumn("Kâr/Zarar (%)", format="%.2f%%"),
-        "Stop-Loss": st.column_config.NumberColumn(format="%.2f ₺"),
+        "Stop-Loss": st.column_config.NumberColumn(format="%.2f ₺", width=75),
         "İz Süren Stop": st.column_config.NumberColumn("İz Süren Stop", format="%.2f ₺"),
-        "Hedef 1": st.column_config.NumberColumn(format="%.2f ₺"),
-        "Hedef 2": st.column_config.NumberColumn(format="%.2f ₺"),
+        "Hedef 1": st.column_config.NumberColumn(format="%.2f ₺", width=75),
+        "Hedef 2": st.column_config.NumberColumn(format="%.2f ₺", width=75),
         "Maliyet": st.column_config.NumberColumn(format="%.2f ₺"),
         "Kâr/Zarar (₺)": st.column_config.NumberColumn(format="%.2f ₺"),
-        "Robot Özeti": st.column_config.TextColumn("🤖 Robot Yorumu", width="medium"),
+        "Robot Özeti": st.column_config.TextColumn("Robot Yorumu", width=360),
         "Kontrol Notları": st.column_config.TextColumn("🛡️ Kontrol Zekâsı Notları", width="medium"),
     }
 # ==================== PARÇA 20 / 26 (1. YARI - GÜNCEL v14.1) ====================
@@ -6921,7 +6925,7 @@ with sekme2:
             }
         except Exception:
             return None
-# ==================== PARÇA 26 / 26 (KISIM 2C-1 - GÜNCEL v23.6 - TAM PARÇA) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-1 - v25.2 - YÖNLÜ DEVRE KESİCİ KORUMASI) ====================
     if yarin_tara_btn:
         st.session_state.pop("yarin_acilis_df", None)
         gc.collect()
@@ -6991,6 +6995,7 @@ with sekme2:
                 def _yarin_kap_denetle(aday_item):
                     kod_k = aday_item["Hisse"]
                     p_mevcut = int(aday_item["Açılış Puanı"])
+                    gun_getiri_k = float(aday_item.get("Günlük (%)", 0.0))
 
                     if xu_degisim >= 0.80:
                         p_mevcut += 3
@@ -7004,15 +7009,18 @@ with sekme2:
 
                     haberler_kap = son_kap_haberleri_getir(kod_k, adet=2)
                     risk_kelimeler = (
-                        "devre kesici", "tedbir", "brüt takas", "işlem yasağı",
+                        "tedbir", "brüt takas", "işlem yasağı",
                         "kredili işlem", "sermaye azaltımı", "iflas", "konkordato"
                     )
                     poz_kelimeler = ("ihale", "sözleşme", "iş ilişkisi", "sipariş", "geri alım", "bedelsiz")
                     for hb in haberler_kap:
                         b_kucuk = hb.get("baslik", "").lower()
+                        # Yalnızca gerçek tedbir/yasak veya düşüş yönlü devre kesici varsa ele; yukarı yönlü devre kesiciyi eleme
                         if any(rk in b_kucuk for rk in risk_kelimeler):
                             return None
-                        elif any(pk in b_kucuk for pk in poz_kelimeler):
+                        if "devre kesici" in b_kucuk and gun_getiri_k <= -1.0:
+                            return None
+                        if any(pk in b_kucuk for pk in poz_kelimeler):
                             p_mevcut = min(100, p_mevcut + 4)
                             aday_item["Tahmin Sebepleri"] = (
                                 "📰 KAP Pozitif Haber • " + aday_item["Tahmin Sebepleri"]
