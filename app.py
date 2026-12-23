@@ -4901,7 +4901,7 @@ with sekme1:
         toplam_sermaye=toplam_sermaye_input,
         risk_yuzde=risk_yuzde_input
     )
-# ==================== PARÇA 21 / 26 (KISIM A1 - GÜNCEL v23.0 - YF ENGEL KORUMALI BORSAPY YEDEKLİ) ====================
+# ==================== PARÇA 21 / 26 (KISIM A1 - v25.1 - RÖNTGEN HIZ & 1GB RAM OPTİMİZASYONU) ====================
     @st.cache_data(ttl=300, max_entries=1, show_spinner=False)
     def _piyasa_verisi_cek_önbellekli(hisse_listesi_tuple, periyot):
         sonuc_sozluk = {}
@@ -5001,8 +5001,30 @@ with sekme1:
         )
 
     def _tv_hizli_on_filtrele(hisse_listesi, tv_map):
-        if not tv_map or piyasa_rontgeni:
+        if not tv_map:
             return hisse_listesi
+
+        # Piyasa Röntgeni modunda 624 hissenin tamamı yerine en aktif 150 hisseyi (Yükselen + Düşen + Hacimli) seçer
+        if piyasa_rontgeni:
+            skorlu_rontgen = []
+            for sembol in hisse_listesi:
+                kod = sembol.replace(".IS", "")
+                kayit = tv_map.get(kod, {})
+                sf = kayit.get("son_fiyat") or 0.0
+                of = kayit.get("onceki_fiyat") or 0.0
+                hc = kayit.get("hacim") or 0.0
+                deg = ((sf - of) / of) * 100.0 if (sf > 0 and of > 0) else 0.0
+                tl_h = sf * hc
+                if tl_h >= 15_000_000:
+                    skorlu_rontgen.append((sembol, deg, tl_h))
+            if skorlu_rontgen:
+                en_yukselen = [x[0] for x in sorted(skorlu_rontgen, key=lambda t: t[1], reverse=True)[:55]]
+                en_dusen = [x[0] for x in sorted(skorlu_rontgen, key=lambda t: t[1])[:55]]
+                en_hacimli = [x[0] for x in sorted(skorlu_rontgen, key=lambda t: t[2], reverse=True)[:40]]
+                birlesik = list(dict.fromkeys(en_yukselen + en_dusen + en_hacimli))
+                return birlesik if birlesik else hisse_listesi[:150]
+            return hisse_listesi[:150]
+
         elenmemis = []
         min_tl_esik = ayarlar_sozluk.get("min_tl_hacim", 0)
         herhangi_sikisma_tv = bool(sadece_sikisma or sadece_hacimli_sikisma)
@@ -5029,7 +5051,7 @@ with sekme1:
                         continue
                 elif not sadece_patlama and not herhangi_sikisma_tv:
                     if vade_secimi == "Günlük Al-Sat":
-                        if tv_getiri < -0.60 or tv_getiri > (max_gunluk_getiri + 1.0):
+                        if tv_getiri < -2.00 or tv_getiri > (max_gunluk_getiri + 1.0):
                             continue
                     elif vade_secimi == "Orta Vade":
                         if tv_getiri <= -3.50:
