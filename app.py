@@ -5075,7 +5075,7 @@ with sekme1:
                             continue
             elenmemis.append(sembol)
         return elenmemis if elenmemis else hisse_listesi
-# ==================== PARÇA 21 / 26 (KISIM A2 - GÜNCEL v22.8 - OTO TETİKLEYİCİLİ TAM PARÇA) ====================
+# ==================== PARÇA 21 / 26 (KISIM A2 - GÜNCEL v23.1 - YEDEK HAVUZ DESTEKLİ TAM PARÇA) ====================
     oto_tetik = st.session_state.pop("otomatik_tarama_tetikle", False)
     if st.button(
         "🚀 Elit Piyasa Taramasını Başlat",
@@ -5163,6 +5163,8 @@ with sekme1:
                         if satir_sonuc is not None:
                             sonuclar.append(satir_sonuc)
                             toplu_veri[sembol] = df_h.tail(120).copy()
+                        elif len(toplu_veri) < 20 and len(df_h) >= 80:
+                            toplu_veri[sembol] = df_h.tail(120).copy()
 
                 islenen_sayac = min(p_idx + len(paket), toplam_aday_islem)
                 ilerleme.progress(min(islenen_sayac / toplam_aday_islem, 1.0))
@@ -5194,7 +5196,7 @@ with sekme1:
                 st.session_state["piyasa_genisligi_yuzde"] = round(
                     (ema21_ustu_sayac / gecerli_piyasa_sayac) * 100.0, 1
                 )
-                st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"            
+                st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"          
 # ==================== PARÇA 21 / 26 (KISIM B1 - GÜNCEL v22.9 - ESNEK DOĞRULAMA & BOŞ LİSTE KORUMASI) ====================
             if sonuclar:
                 herhangi_sikisma_tarama = bool(sadece_sikisma or sadece_hacimli_sikisma)
@@ -5327,7 +5329,7 @@ with sekme1:
                                 return None, None
 
                     return satir_dict, islenmis_g_df
-# ==================== PARÇA 21 / 26 (KISIM B2-1 - GÜNCEL v22.2 - YÖNSÜZ SIKIŞMA TEMİZLENDİ) ====================
+# ==================== PARÇA 21 / 26 (KISIM B2-1 - 1. YARI - GÜNCEL v23.1) ====================
                 aday_listesi = df_on_eleme.to_dict("records")
                 dogrulama_baslangic = time.time()
                 with ThreadPoolExecutor(max_workers=3) as havuz:
@@ -5363,21 +5365,21 @@ with sekme1:
                     ]
 
                 yedek_yakin_modu = False
-                if not guncel_sonuclar and not df_on_eleme.empty and not herhangi_sikisma_tarama:
+                if not guncel_sonuclar and not df_on_eleme.empty:
                     yedek_yakin_modu = True
                     df_yedek = df_on_eleme.copy()
                     df_yedek["_oncelik"] = df_yedek["Karar / Sinyal"].apply(_sinyal_oncelik_puani)
-                    df_yedek = df_yedek[df_yedek["_oncelik"] >= 2.0].sort_values(
+                    df_yedek = df_yedek.sort_values(
                         by=["_oncelik", "Kalite Endeksi", "Skor"],
                         ascending=[False, False, False]
-                    ).head(5).drop(columns=["_oncelik"])
+                    ).head(8).drop(columns=["_oncelik"])
                     if not df_yedek.empty:
                         guncel_sonuclar = df_yedek.to_dict("records")
                         for y_item in guncel_sonuclar:
                             y_item["Robot Özeti"] = (
-                                "⚠️ YAKIN ADAY (Tam Kriter Dışı): " + str(y_item.get("Robot Özeti", ""))
-                            )
-
+                                "⚠️ YAKIN ADAY (En Güçlü Teknik Görünüm): " + str(y_item.get("Robot Özeti", ""))
+                            ) 
+ # ==================== PARÇA 21 / 26 (KISIM B2-1 - 2. YARI - GÜNCEL v23.1) ====================
                 if guncel_sonuclar:
                     df_sonuc = pd.DataFrame(guncel_sonuclar)
                     df_sonuc["_oncelik"] = df_sonuc["Karar / Sinyal"].apply(
@@ -5496,19 +5498,53 @@ with sekme1:
                         "gün içi onay şartlarını sağlayan hisse bulunmuyor."
                     )
             else:
+                yedek_ham_adaylar = []
+                for y_sembol, y_df in list(toplu_veri.items())[:15]:
+                    try:
+                        y_satir, _ = hisse_analiz_et(
+                            y_sembol, y_df, temel_veriler,
+                            filtre_uygula=False, ayarlar=tarama_ayarlar, tekil_mod=False,
+                            endeks_degisim=xu_degisim,
+                            sektor_degisimleri=sektor_degisim_haritasi,
+                            api_url=harici_api_url
+                        )
+                        if y_satir is not None:
+                            y_satir["Robot Özeti"] = "⚠️ EN YAKIN ADAY (Piyasa Kriter Dışı): " + str(y_satir.get("Robot Özeti", ""))
+                            yedek_ham_adaylar.append(y_satir)
+                    except Exception:
+                        pass
+
                 toplu_veri.clear()
-                st.session_state.pop("tarama_son_df", None)
-                st.session_state.pop("tarama_son_grafikler", None)
-                durum_kutusu.update(
-                    label="⚠️ Filtrelere uyan hisse çıkmadı",
-                    state="complete",
-                    expanded=False
-                )
-                gc.collect()
-                st.warning(
-                    f"İndirilen {gecerli_piyasa_sayac} hisseden mevcut "
-                    "kriterlere uyan aday çıkmadı."
-                )                   
+                if yedek_ham_adaylar:
+                    df_yedek_son = (
+                        pd.DataFrame(yedek_ham_adaylar)
+                        .sort_values(by=["Kalite Endeksi", "Skor"], ascending=[False, False])
+                        .head(8)
+                        .reset_index(drop=True)
+                    )
+                    st.session_state["tarama_son_df"] = df_yedek_son
+                    st.session_state["tarama_son_grafikler"] = {}
+                    st.session_state["tarama_son_toplam"] = gecerli_piyasa_sayac
+                    st.session_state["tarama_son_vade"] = vade_secimi
+                    durum_kutusu.update(
+                        label=f"⚠️ Tam eşleşme çıkmadı; en yakın {len(df_yedek_son)} aday listelendi",
+                        state="complete",
+                        expanded=False
+                    )
+                    gc.collect()
+                else:
+                    st.session_state.pop("tarama_son_df", None)
+                    st.session_state.pop("tarama_son_grafikler", None)
+                    durum_kutusu.update(
+                        label="⚠️ Filtrelere uyan hisse çıkmadı",
+                        state="complete",
+                        expanded=False
+                    )
+                    gc.collect()
+                    st.warning(
+                        f"İndirilen {gecerli_piyasa_sayac} hisseden mevcut "
+                        "kriterlere uyan aday çıkmadı."
+                    )                           
 # ==================== PARÇA 21 / 26 (KISIM B2-2 - GÜNCEL v15.5 - PC GRAFİK HIZ KORUMALI) ====================
     st.caption(
         "Not: Teknik uyum/güven puanı geçmişte kalibre edilmiş başarı "
