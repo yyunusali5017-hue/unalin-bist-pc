@@ -4290,7 +4290,7 @@ def kiyaslama_grafik_ciz(kiyas_grafikler):
     fig.update_yaxes(title_text="Getiri (%)", gridcolor="#2d3748", title_font=dict(size=12), tickfont=dict(size=11))
     fig.update_xaxes(type="category", nticks=8, gridcolor="#2d3748", tickfont=dict(size=11))
     return fig
-# ==================== PARÇA 18 / 26 (KISIM 1 - v25.2 - BİLANÇO SİMGE DÜZELTMESİ) ====================
+# ==================== PARÇA 18 / 26 (KISIM 1 - v25.3 - KESİLMEYEN TAM YORUM DÜZELTMESİ) ====================
 def tablo_sutun_sirala(df):
     """En başa Sıra numarası ekler; yanına Hisse, Karar / Sinyal ve fiyat sütunlarını getirir."""
     if df is None or df.empty:
@@ -4360,7 +4360,7 @@ def _mobil_karar_kisalt(metin):
     return s.strip()
 
 def tablo_sade_gorunum_al(df):
-    """Rakam kalabalığını gizleyip sadece karar, fiyat, hedef ve kısa yorum sütunlarını bırakır."""
+    """Rakam kalabalığını gizleyip sadece karar, fiyat, hedef ve kesilmeyen yorum sütunlarını bırakır."""
     if df is None or df.empty:
         return df
     sade_liste = [
@@ -4388,7 +4388,7 @@ def tablo_sade_gorunum_al(df):
         )
     if "Robot Özeti" in df_sade.columns:
         df_sade["Robot Özeti"] = df_sade["Robot Özeti"].apply(
-            lambda x: pc_simge_duzelt(str(x).split(".")[0].strip() + ".") if pd.notna(x) and str(x).strip() else ""
+            lambda x: pc_simge_duzelt(str(x).strip()) if pd.notna(x) and str(x).strip() else ""
         )
     return df_sade
 # ==================== PARÇA 18 / 26 (KISIM 2 - GÜNCEL v14.8) ====================
@@ -7195,7 +7195,7 @@ with sekme2:
                         st.success(f"✅ **{guncellenen_sayac}** hissenin ertesi gün gerçek açılış sonucu doğrulandı!")
                     else:
                         st.info("Ertesi işlem günü henüz açılmadığı için yeni açılış verisi oluşmamış.")
-# ==================== PARÇA 26 / 26 (KISIM 2C-3 - TAM SIĞAN TABLO & CANLI SEANS İZLEYİCİ) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-3 - v25.3 - TAM METİN KARTI & CANLI İZLEYİCİ) ====================
     if "yarin_acilis_df" in st.session_state and not st.session_state["yarin_acilis_df"].empty:
         df_ya = st.session_state["yarin_acilis_df"].copy()
         st.success(f"🌅 Ertesi sabah pozitif açılış ihtimali en yüksek **{len(df_ya)}** hisse sıralandı:")
@@ -7205,15 +7205,30 @@ with sekme2:
             hide_index=True,
             column_config={
                 "Sıra": st.column_config.NumberColumn("#", format="%d", width=32),
-                "Hisse": st.column_config.TextColumn("Hisse", width=62),
-                "Kapanış (₺)": st.column_config.NumberColumn("Kapanış", format="%.2f ₺", width=78),
-                "Günlük (%)": st.column_config.NumberColumn("Günlük (%)", format="%.2f%%", width=78),
+                "Hisse": st.column_config.TextColumn("Hisse", width=65),
+                "Kapanış (₺)": st.column_config.NumberColumn("Kapanış", format="%.2f ₺", width=80),
+                "Günlük (%)": st.column_config.NumberColumn("Günlük (%)", format="%.2f%%", width=80),
                 "Açılış Puanı": st.column_config.ProgressColumn("🏆 Açılış Puanı", min_value=0, max_value=100, format="%d", width=110),
-                "Pozitif Açılış Olasılığı (%)": st.column_config.NumberColumn("🎯 Olasılık", format="%.1f%%", width=78),
-                "Hacim Katı": st.column_config.NumberColumn("Hacim", format="%.2fx", width=65),
-                "Tahmin Sebepleri": st.column_config.TextColumn("📋 Neden Pozitif Açılabilir?", width=650)
+                "Pozitif Açılış Olasılığı (%)": st.column_config.NumberColumn("🎯 Olasılık", format="%.1f%%", width=80),
+                "Hacim Katı": st.column_config.NumberColumn("Hacim", format="%.2fx", width=68),
+                "Tahmin Sebepleri": st.column_config.TextColumn("📋 Neden Pozitif Açılabilir?", width="large")
             }
         )
+        with st.expander("📋 Yarın Açılış Adayları — Tam Metin Analiz Kartları", expanded=True):
+            for _, r_ya in df_ya.iterrows():
+                st.markdown(
+                    f"""
+                    <div style="background-color:#13291e;border-left:5px solid #00e676;padding:10px 14px;border-radius:6px;margin-bottom:8px;">
+                        <div style="font-size:1.0rem;font-weight:700;color:#ffffff;">
+                            #{int(r_ya['Sıra'])} • {r_ya['Hisse']} | Kapanış: {float(r_ya['Kapanış (₺)']):.2f} ₺ (%{float(r_ya['Günlük (%)']):+.2f}) | Puan: {int(r_ya['Açılış Puanı'])}/100 | Olasılık: %{float(r_ya['Pozitif Açılış Olasılığı (%)']):.1f}
+                        </div>
+                        <div style="color:#e2e8f0;font-size:0.92rem;margin-top:5px;line-height:1.45;">
+                            {pc_simge_duzelt(r_ya['Tahmin Sebepleri'])}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True
+                )
 
     if not st.session_state.yarin_gecmis_df.empty:
         st.divider()
@@ -7234,7 +7249,7 @@ with sekme2:
                 use_container_width=True,
                 hide_index=True,
                 column_config={
-                    "Tahmin Sebepleri": st.column_config.TextColumn("Tahmin Sebepleri", width=650)
+                    "Tahmin Sebepleri": st.column_config.TextColumn("Tahmin Sebepleri", width="large")
                 }
             )
             yd1, yd2 = st.columns(2)
@@ -7242,7 +7257,7 @@ with sekme2:
                 st.download_button(
                     "📥 Tahmin Geçmişini İndir (CSV)",
                     data=df_yg.to_csv(index=False).encode("utf-8"),
-                    file_name="unalin_yarin_acilis_gecmisi.csv",
+                    file_name="yunus_yarin_acilis_gecmisi.csv",
                     mime="text/csv",
                     use_container_width=True,
                     key="yarin_acilis_csv_indir"
