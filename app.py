@@ -4741,15 +4741,17 @@ sekme1, sekme2, sekme3, sekme4, sekme5 = st.tabs((
     "⚖️ Kıyaslama",
     "💼 Portföy"
 ))
-# ==================== PARÇA 20 / 26 (2. YARI - GÜNCEL v22.8 - TEK TIKLA OTOMATİK TARAMA) ====================
+# ==================== PARÇA 20 / 26 (2. YARI - GÜNCEL v23.2 - TAM DİNAMİK KAYDIRICILI PROFİLLER) ====================
 with sekme1:
     st.markdown("##### ⚡ Tek Tıkla Hazır Tarama Profilleri (Tıkla & Tara)")
     p_col1, p_col2, p_col3, p_col4 = st.columns(4)
     with p_col1:
         if st.button("🎯 Standart Elit Tarama", use_container_width=True, key="profil_standart_btn"):
+            st.session_state["tarama_vade_sec"] = "Günlük Al-Sat"
             st.session_state["tarama_strateji_sec"] = "🎯 Standart Elit Tarama (Dengeli)"
             st.session_state["tarama_min_hacim_num"] = 0.90
-            st.session_state["tarama_rsi_slider"] = (40, 68)
+            st.session_state["tarama_rsi_slider"] = (42, 68)
+            st.session_state["tarama_max_gunluk_slider"] = 3.2
             st.session_state["tarama_fk_chk"] = False
             st.session_state["tarama_trend_chk"] = True
             st.session_state["otomatik_tarama_tetikle"] = True
@@ -4759,15 +4761,21 @@ with sekme1:
             st.session_state["tarama_vade_sec"] = "Günlük Al-Sat"
             st.session_state["tarama_strateji_sec"] = "⚡ Erken Tavan / İlk Kırılım Avcısı (%1.2 - %4.5 | ≥1.55x)"
             st.session_state["tarama_min_hacim_num"] = 1.55
-            st.session_state["tarama_rsi_slider"] = (45, 72)
+            st.session_state["tarama_rsi_slider"] = (48, 74)
+            st.session_state["tarama_max_gunluk_slider"] = 4.6
+            st.session_state["tarama_fk_chk"] = False
             st.session_state["tarama_trend_chk"] = True
             st.session_state["otomatik_tarama_tetikle"] = True
             st.rerun()
     with p_col3:
         if st.button("🔥 Hacimli Sıkışma Avı", use_container_width=True, key="profil_sikisma_btn"):
+            st.session_state["tarama_vade_sec"] = "Günlük Al-Sat"
             st.session_state["tarama_strateji_sec"] = "⚡ Sadece Hacimli Sıkışmalar (Hazırlık | ≥1.20x)"
             st.session_state["tarama_min_hacim_num"] = 1.20
-            st.session_state["tarama_rsi_slider"] = (38, 72)
+            st.session_state["tarama_rsi_slider"] = (38, 66)
+            st.session_state["tarama_max_gunluk_slider"] = 2.8
+            st.session_state["tarama_fk_chk"] = False
+            st.session_state["tarama_trend_chk"] = False
             st.session_state["otomatik_tarama_tetikle"] = True
             st.rerun()
     with p_col4:
@@ -4776,7 +4784,9 @@ with sekme1:
             st.session_state["tarama_strateji_sec"] = "🎯 Standart Elit Tarama (Dengeli)"
             st.session_state["tarama_fk_chk"] = True
             st.session_state["tarama_max_fk_num"] = 15.0
-            st.session_state["tarama_min_hacim_num"] = 0.90
+            st.session_state["tarama_min_hacim_num"] = 0.85
+            st.session_state["tarama_rsi_slider"] = (35, 65)
+            st.session_state["tarama_max_gunluk_slider"] = 4.0
             st.session_state["tarama_trend_chk"] = True
             st.session_state["otomatik_tarama_tetikle"] = True
             st.rerun()
@@ -4847,8 +4857,7 @@ with sekme1:
                 step=0.2,
                 help=(
                     "Günlük Al-Sat modunda yukarı kırılımın henüz "
-                    "başındaki hisseleri yakalar. Akşam 17:45 sonrası otomatik olarak "
-                    "en fazla %2.40 ile sınırlandırılır."
+                    "başındaki hisseleri yakalar."
                 ),
                 key="tarama_max_gunluk_slider"
             )
@@ -5075,7 +5084,7 @@ with sekme1:
                             continue
             elenmemis.append(sembol)
         return elenmemis if elenmemis else hisse_listesi
-# ==================== PARÇA 21 / 26 (KISIM A2 - GÜNCEL v23.1 - YEDEK HAVUZ DESTEKLİ TAM PARÇA) ====================
+# ==================== PARÇA 21 / 26 (KISIM A2 - GÜNCEL v23.2 - ALFABETİK OLMAYAN GÜÇ SIRALI HAVUZ) ====================
     oto_tetik = st.session_state.pop("otomatik_tarama_tetikle", False)
     if st.button(
         "🚀 Elit Piyasa Taramasını Başlat",
@@ -5101,14 +5110,28 @@ with sekme1:
                 if sadece_bist100 else hisseler_tum
             )
             hisseler = _tv_hizli_on_filtrele(ham_liste, temel_veriler)
+
+            # Alfabetik A harfinden başlamak yerine TradingView günlük getirisi & hacmi yüksek olanları öne al
+            def _tv_guc_sirala_anahtar(sembol_ad):
+                k_tv = sembol_ad.replace(".IS", "")
+                kay = temel_veriler.get(k_tv, {}) if isinstance(temel_veriler, dict) else {}
+                sf = kay.get("son_fiyat") or 0.0
+                of = kay.get("onceki_fiyat") or 0.0
+                hc = kay.get("hacim") or 0.0
+                deg = ((sf - of) / of) * 100.0 if (sf > 0 and of > 0) else 0.0
+                tl_h = sf * hc
+                return (1 if deg > 0 else 0, round(deg, 1), tl_h)
+
+            hisseler = sorted(hisseler, key=_tv_guc_sirala_anahtar, reverse=True)
+
             elenen_adet = max(0, len(ham_liste) - len(hisseler))
             if elenen_adet > 0:
                 st.write(
                     f"⚡ TradingView ön elemesiyle **{elenen_adet}** hisse anında elendi; "
-                    f"kalan **{len(hisseler)}** güçlü aday taranıyor..."
+                    f"kalan **{len(hisseler)}** güçlü aday güç sırasıyla taranıyor..."
                 )
             else:
-                st.write(f"📡 **{len(hisseler)}** hisse 90'arlı paketler halinde taranıyor...")
+                st.write(f"📡 **{len(hisseler)}** hisse güç sırasıyla 90'arlı paketler halinde taranıyor...")
             ilerleme = st.progress(0)
 
             ema21_ustu_sayac = 0
@@ -5163,7 +5186,7 @@ with sekme1:
                         if satir_sonuc is not None:
                             sonuclar.append(satir_sonuc)
                             toplu_veri[sembol] = df_h.tail(120).copy()
-                        elif len(toplu_veri) < 20 and len(df_h) >= 80:
+                        elif len(toplu_veri) < 25 and len(df_h) >= 80:
                             toplu_veri[sembol] = df_h.tail(120).copy()
 
                 islenen_sayac = min(p_idx + len(paket), toplam_aday_islem)
@@ -5196,7 +5219,7 @@ with sekme1:
                 st.session_state["piyasa_genisligi_yuzde"] = round(
                     (ema21_ustu_sayac / gecerli_piyasa_sayac) * 100.0, 1
                 )
-                st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"          
+                st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"         
 # ==================== PARÇA 21 / 26 (KISIM B1 - GÜNCEL v22.9 - ESNEK DOĞRULAMA & BOŞ LİSTE KORUMASI) ====================
             if sonuclar:
                 herhangi_sikisma_tarama = bool(sadece_sikisma or sadece_hacimli_sikisma)
