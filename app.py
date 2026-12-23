@@ -4940,11 +4940,13 @@ with sekme1:
         toplam_sermaye=toplam_sermaye_input,
         risk_yuzde=risk_yuzde_input
     )
-# ==================== PARÇA 21 / 26 (KISIM A1 - GÜNCEL v22.4 - ÖNCELİK DENGELİ) ====================
+# ==================== PARÇA 21 / 26 (KISIM A1 - GÜNCEL v23.0 - YF ENGEL KORUMALI BORSAPY YEDEKLİ) ====================
     @st.cache_data(ttl=300, max_entries=1, show_spinner=False)
     def _piyasa_verisi_cek_önbellekli(hisse_listesi_tuple, periyot):
         sonuc_sozluk = {}
         liste = list(hisse_listesi_tuple)
+
+        # 1. Aşama: Hızlı toplu Yahoo Finance denemesi
         for i in range(0, len(liste), 90):
             paket = liste[i:i + 90]
             try:
@@ -4967,7 +4969,7 @@ with sekme1:
                                 d = None
                             if d is not None:
                                 d = d.dropna(subset=["Close"])
-                                if not d.empty:
+                                if len(d) >= 30:
                                     for c in ("Open", "High", "Low", "Close", "Volume"):
                                         if c in d.columns:
                                             d[c] = d[c].astype("float32")
@@ -4976,6 +4978,33 @@ with sekme1:
                             pass
             except Exception:
                 pass
+
+        # 2. Aşama: Yahoo Finance sunucu IP'sini engellediyse paralel borsapy ile doğrudan çek
+        eksik_semboller = [s for s in liste if s not in sonuc_sozluk]
+        if len(sonuc_sozluk) < max(5, len(liste) // 3) and eksik_semboller:
+            def _bp_tekil_yedek(sembol_ad):
+                kod_bp = sembol_ad.replace(".IS", "").strip().upper()
+                try:
+                    t_bp = bp.Ticker(kod_bp)
+                    d_bp = t_bp.history(period=periyot)
+                    if d_bp is not None and not d_bp.empty:
+                        d_bp.columns = [str(c).title() for c in d_bp.columns]
+                        gerekli = ["Close", "High", "Low", "Open", "Volume"]
+                        if all(col in d_bp.columns for col in gerekli):
+                            d_bp = d_bp.dropna(subset=gerekli).sort_index()
+                            if len(d_bp) >= 30:
+                                for c in gerekli:
+                                    d_bp[c] = pd.to_numeric(d_bp[c], errors="coerce").astype("float32")
+                                return sembol_ad, d_bp
+                except Exception:
+                    pass
+                return sembol_ad, None
+
+            with ThreadPoolExecutor(max_workers=8) as bp_havuzu:
+                for s_ad, d_res in bp_havuzu.map(_bp_tekil_yedek, eksik_semboller):
+                    if d_res is not None:
+                        sonuc_sozluk[s_ad] = d_res
+
         return sonuc_sozluk
 
     def _sinyal_oncelik_puani(sinyal_metin):
@@ -5039,7 +5068,7 @@ with sekme1:
                         continue
                 elif not sadece_patlama and not herhangi_sikisma_tv:
                     if vade_secimi == "Günlük Al-Sat":
-                        if tv_getiri < -0.50 or tv_getiri > (max_gunluk_getiri + 1.0):
+                        if tv_getiri < -0.60 or tv_getiri > (max_gunluk_getiri + 1.0):
                             continue
                     elif vade_secimi == "Orta Vade":
                         if tv_getiri <= -3.50:
