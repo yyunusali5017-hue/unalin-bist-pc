@@ -204,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (GÜNCEL v22.4 - TAM URL GOOGLE FINANCE + MYNET + BİGPARA) ====================
+# ==================== PARÇA 2 / 26 (GÜNCEL v22.5 - ARACI KURUM BİREBİR FİYAT & % SENKRONU) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -264,8 +264,27 @@ def sembol_verisi_indir(temiz_kod, period="2y"):
         pass
     return df_bp
 
+def _tr_sayi_coz(metin):
+    try:
+        if metin is None:
+            return None
+        s = str(metin).strip().replace("%", "").replace("₺", "").strip()
+        if not s:
+            return None
+        if "," in s and "." in s:
+            if s.rfind(",") > s.rfind("."):
+                s = s.replace(".", "").replace(",", ".")
+            else:
+                s = s.replace(",", "")
+        elif "," in s:
+            s = s.replace(",", ".")
+        val = float(s)
+        return val if np.isfinite(val) and val > 0 else None
+    except Exception:
+        return None
+
 def _google_finance_canli_cek(temiz_kod, headers):
-    """Streamlit Cloud (ABD IP) üzerinden bloklanmayan Google Finance BIST canlı fiyatını okur."""
+    """Google Finance üzerinden BIST canlı son fiyat ve resmi önceki kapanışı okur."""
     try:
         gf_url = f"https://google.com{temiz_kod}:IST"
         r = requests.get(gf_url, headers=headers, timeout=2.5)
@@ -273,47 +292,16 @@ def _google_finance_canli_cek(temiz_kod, headers):
             html = r.text
             m_fiyat = re.search(r'data-last-price="([0-9.]+)"', html)
             m_onc = re.search(r'Previous close</div><div[^>]*>[^0-9]*([0-9.,]+)', html)
-            s_val = float(m_fiyat.group(1)) if m_fiyat else None
-            o_val = None
-            if m_onc:
-                o_str = m_onc.group(1).replace(",", "")
-                o_val = float(o_str)
-            if s_val and s_val > 0:
+            s_val = _tr_sayi_coz(m_fiyat.group(1)) if m_fiyat else None
+            o_val = _tr_sayi_coz(m_onc.group(1)) if m_onc else None
+            if s_val:
                 return s_val, o_val
     except Exception:
         pass
     return None, None
 
-def _mynet_anlik_fiyat_cek(temiz_kod, headers):
-    """Mynet Finans üzerinden anlık BIST fiyatını okur."""
-    try:
-        mn_url = f"https://mynet.com{temiz_kod.lower()}/"
-        r = requests.get(mn_url, headers=headers, timeout=2.5)
-        if r.status_code == 200:
-            html = r.text
-            m_son = re.search(r'class="dynamic-price-[^"]*"[^>]*>([0-9.,]+)<', html)
-            if m_son:
-                val = float(m_son.group(1).replace(".", "").replace(",", "."))
-                if val > 0:
-                    return val
-    except Exception:
-        pass
-    return None
-
-def _tradingview_tekil_fiyat_cek(temiz_kod):
-    try:
-        tv_map = _tradingview_bist_temel_cek()
-        kayit = tv_map.get(temiz_kod, {})
-        son = kayit.get("son_fiyat")
-        onceki = kayit.get("onceki_fiyat")
-        hacim = kayit.get("hacim") or 0.0
-        if son and son > 0:
-            return son, onceki, float(hacim)
-    except Exception:
-        pass
-    return None, None, 0.0
-
 def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
+    """Bigpara API üzerinden BIST yüzeysel anlık son fiyat, önceki kapanış ve hacmi okur."""
     try:
         bp_ana = "https://hurriyet.com.tr"
         bp_url = f"{bp_ana}/api/v1/borsa/hisseyuzeysel/{temiz_kod}"
@@ -326,26 +314,59 @@ def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
             veri = r.json().get("data", {}).get("hisseYuzeysel", {})
             if isinstance(veri, dict):
                 s_val, o_val, v_val = None, None, None
-                for k in ("son", "sonfiyat", "alis", "satis", "kapanis"):
-                    if veri.get(k) is not None and float(veri[k]) > 0:
-                        s_val = float(veri[k])
+                for k in ("son", "sonfiyat", "kapanis", "alis", "satis"):
+                    aday = _tr_sayi_coz(veri.get(k))
+                    if aday:
+                        s_val = aday
                         break
-                for ok in ("oncekiKapanis", "dunkukapanis", "onceki"):
-                    if veri.get(ok) is not None and float(veri[ok]) > 0:
-                        o_val = float(veri[ok])
+                for ok in ("oncekiKapanis", "dunkukapanis", "onceki", "acilis"):
+                    aday_o = _tr_sayi_coz(veri.get(ok))
+                    if aday_o:
+                        o_val = aday_o
                         break
                 for hk in ("hacimlot", "hacim", "toplamhacim"):
-                    if veri.get(hk) is not None and float(veri[hk]) > 0:
-                        v_val = float(veri[hk])
+                    aday_v = _tr_sayi_coz(veri.get(hk))
+                    if aday_v:
+                        v_val = aday_v
                         break
                 return s_val, o_val, v_val
     except Exception:
         pass
     return None, None, None
 
+def _mynet_anlik_fiyat_cek(temiz_kod, headers):
+    """Mynet Finans üzerinden anlık BIST fiyatını ve önceki kapanışı okur."""
+    try:
+        mn_url = f"https://mynet.com{temiz_kod.lower()}/"
+        r = requests.get(mn_url, headers=headers, timeout=2.5)
+        if r.status_code == 200:
+            html = r.text
+            m_son = re.search(r'class="dynamic-price-[^"]*"[^>]*>([0-9.,]+)<', html)
+            m_onc = re.search(r'Önceki Kapanış.*?<span[^>]*>([0-9.,]+)<', html, re.DOTALL)
+            s_val = _tr_sayi_coz(m_son.group(1)) if m_son else None
+            o_val = _tr_sayi_coz(m_onc.group(1)) if m_onc else None
+            if s_val:
+                return s_val, o_val
+    except Exception:
+        pass
+    return None, None
+
+def _tradingview_tekil_fiyat_cek(temiz_kod):
+    try:
+        tv_map = _tradingview_bist_temel_cek()
+        kayit = tv_map.get(temiz_kod, {})
+        son = kayit.get("son_fiyat")
+        onceki = kayit.get("onceki_fiyat")
+        hacim = kayit.get("hacim") or 0.0
+        if son and son > 0:
+            return float(son), (float(onceki) if onceki and onceki > 0 else None), float(hacim)
+    except Exception:
+        pass
+    return None, None, 0.0
+
 @st.cache_data(ttl=5, max_entries=40, show_spinner=False)
 def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
-    """Yurt dışı sunucularda bile gecikmesiz fiyat için Google Finance -> Bigpara -> Mynet -> TradingView sırasını izler."""
+    """Aracı kurum ekranıyla birebir aynı fiyat ve önceki kapanışı almak için kaynakları senkronlar."""
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -369,52 +390,52 @@ def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
                 veri = r.json()
                 if isinstance(veri, dict):
                     for anahtar in ("son", "fiyat", "price", "last", "close", "c"):
-                        if veri.get(anahtar) is not None:
-                            val = float(str(veri[anahtar]).replace(",", "."))
-                            if val > 0:
-                                son_fiyat = val
-                                break
+                        val = _tr_sayi_coz(veri.get(anahtar))
+                        if val:
+                            son_fiyat = val
+                            break
                     for onc_k in ("onceki", "oncekiKapanis", "prev_close", "previousClose"):
-                        if veri.get(onc_k) is not None:
-                            oval = float(str(veri[onc_k]).replace(",", "."))
-                            if oval > 0:
-                                onceki_fiyat = oval
-                                break
+                        oval = _tr_sayi_coz(veri.get(onc_k))
+                        if oval:
+                            onceki_fiyat = oval
+                            break
         except Exception:
             pass
 
-    # 2. Öncelik: Google Finance Canlı BIST Kotasyonu (Cloud IP engeline takılmaz)
-    if son_fiyat is None:
-        gf_s, gf_o = _google_finance_canli_cek(temiz_kod, headers)
-        if gf_s and gf_s > 0:
-            son_fiyat = gf_s
-        if onceki_fiyat is None and gf_o and gf_o > 0:
-            onceki_fiyat = gf_o
-
-    # 3. Öncelik: Bigpara Canlı Yüzeysel Veri
+    # 2. Öncelik: Bigpara Canlı Yüzeysel Veri (BIST resmi önceki kapanışıyla birebir uyumlu)
     if son_fiyat is None or onceki_fiyat is None or hacim_deger is None:
         bp_s, bp_o, bp_v = _bigpara_anlik_fiyat_cek(temiz_kod, headers)
-        if son_fiyat is None and bp_s and bp_s > 0:
+        if son_fiyat is None and bp_s:
             son_fiyat = bp_s
-        if onceki_fiyat is None and bp_o and bp_o > 0:
+        if onceki_fiyat is None and bp_o:
             onceki_fiyat = bp_o
-        if hacim_deger is None and bp_v and bp_v > 0:
+        if hacim_deger is None and bp_v:
             hacim_deger = bp_v
 
+    # 3. Öncelik: Google Finance Canlı BIST Kotasyonu
+    if son_fiyat is None or onceki_fiyat is None:
+        gf_s, gf_o = _google_finance_canli_cek(temiz_kod, headers)
+        if son_fiyat is None and gf_s:
+            son_fiyat = gf_s
+        if onceki_fiyat is None and gf_o:
+            onceki_fiyat = gf_o
+
     # 4. Öncelik: Mynet Finans Canlı Sayfa
-    if son_fiyat is None:
-        mn_s = _mynet_anlik_fiyat_cek(temiz_kod, headers)
-        if mn_s and mn_s > 0:
+    if son_fiyat is None or onceki_fiyat is None:
+        mn_s, mn_o = _mynet_anlik_fiyat_cek(temiz_kod, headers)
+        if son_fiyat is None and mn_s:
             son_fiyat = mn_s
+        if onceki_fiyat is None and mn_o:
+            onceki_fiyat = mn_o
 
     # 5. Öncelik (Yedek): TradingView Tablosu
     if son_fiyat is None or onceki_fiyat is None or hacim_deger is None:
         tv_son, tv_onc, tv_vol = _tradingview_tekil_fiyat_cek(temiz_kod)
-        if son_fiyat is None and tv_son and tv_son > 0:
+        if son_fiyat is None and tv_son:
             son_fiyat = tv_son
-        if onceki_fiyat is None and tv_onc and tv_onc > 0:
+        if onceki_fiyat is None and tv_onc:
             onceki_fiyat = tv_onc
-        if hacim_deger is None and tv_vol and tv_vol > 0:
+        if hacim_deger is None and tv_vol:
             hacim_deger = tv_vol
 
     return son_fiyat, onceki_fiyat, hacim_deger
@@ -2002,7 +2023,7 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
         "Hacim Oranı": round(hacim_orani, 2) if hacim_orani is not None else None
     })
     return sonuc
-# ==================== PARÇA 10 / 26 (KISIM A - GÜNCEL v22.0 - TAM SENKRON FİYAT & SEANS FARKINDALIĞI) ====================
+# ==================== PARÇA 10 / 26 (KISIM A - GÜNCEL v22.5 - ARACI KURUM FİYAT & % EŞİTLEME) ====================
 def hisse_analiz_et(
     sembol,
     df,
@@ -2095,7 +2116,7 @@ def hisse_analiz_et(
     resmi_onceki = None
     canli_hacim = 0.0
 
-    # 1. Öncelik: Tekil ve doğrulama modlarında en güncel Türk kaynakları (Bigpara / borsapy)
+    # 1. Öncelik: Tekil ve doğrulama modlarında en güncel Türk kaynakları (Bigpara / Google Finance / Mynet)
     if tekil_mod:
         tr_son, tr_onc, tr_vol = turk_kaynak_fiyat_getir(temiz, api_url)
         if tr_son and tr_son > 0:
@@ -2105,7 +2126,7 @@ def hisse_analiz_et(
         if tr_vol and tr_vol > 0:
             canli_hacim = float(tr_vol)
 
-    # 2. Öncelik: TradingView canlı tablosu
+    # 2. Öncelik: TradingView canlı tablosu (Eksik kalan veri varsa tamamlar)
     if isinstance(tv, dict) and tv:
         if canli_fiyat is None and tv.get("son_fiyat") and float(tv["son_fiyat"]) > 0:
             canli_fiyat = float(tv["son_fiyat"])
@@ -2120,20 +2141,23 @@ def hisse_analiz_et(
             canli_fiyat = manuel_fiyat
     except (TypeError, ValueError):
         manuel_fiyat = 0.0
-# ==================== PARÇA 10 / 26 (KISIM B - GÜNCEL v22.0 - GERÇEKÇİ ERKEN KIRILIM & AKŞAM KORUMASI) ====================
+# ==================== PARÇA 10 / 26 (KISIM B - GÜNCEL v22.5 - TAM SENKRON YÜZDE & FİYAT) ====================
     tablo_son = float(df.get("Close").iat[-1])
     kaynak_uyumsuzluk_riski = False
     if canli_fiyat is not None and tablo_son > 0:
         kaynak_fark_yuzde = abs(canli_fiyat - tablo_son) / tablo_son * 100.0
         if kaynak_fark_yuzde > 11.0:
             kaynak_uyumsuzluk_riski = True
-        if abs(canli_fiyat - tablo_son) > 0.001:
-            son_idx = df.index.max()
-            df.loc[son_idx, "Close"] = canli_fiyat
-            if canli_fiyat > float(df.loc[son_idx, "High"]):
-                df.loc[son_idx, "High"] = canli_fiyat
-            if canli_fiyat < float(df.loc[son_idx, "Low"]):
-                df.loc[son_idx, "Low"] = canli_fiyat
+        son_idx = df.index.max()
+        df.loc[son_idx, "Close"] = canli_fiyat
+        if canli_fiyat > float(df.loc[son_idx, "High"]):
+            df.loc[son_idx, "High"] = canli_fiyat
+        if canli_fiyat < float(df.loc[son_idx, "Low"]):
+            df.loc[son_idx, "Low"] = canli_fiyat
+
+    if resmi_onceki is not None and resmi_onceki > 0 and len(df) >= 2:
+        onceki_idx = df.index[-2]
+        df.loc[onceki_idx, "Close"] = resmi_onceki
 
     if canli_hacim > 0:
         son_idx = df.index.max()
@@ -2147,12 +2171,12 @@ def hisse_analiz_et(
     en_dusuk_gun = float(df.get("Low").iat[-1])
 
     if resmi_onceki is not None and resmi_onceki > 0:
-        onceki_kapanis = resmi_onceki
+        onceki_kapanis = float(resmi_onceki)
     else:
         onceki_kapanis = float(df.get("Close").iat[-2])
 
-    getiri = ((kapanis - onceki_kapanis) / onceki_kapanis) * 100
-    acilis_gap_yuzde = ((acilis - onceki_kapanis) / onceki_kapanis) * 100
+    getiri = ((kapanis - onceki_kapanis) / onceki_kapanis) * 100.0 if onceki_kapanis > 0 else 0.0
+    acilis_gap_yuzde = ((acilis - onceki_kapanis) / onceki_kapanis) * 100.0 if onceki_kapanis > 0 else 0.0
     rolatif_guc = getiri - endeks_degisim
 
     tz_ist_analiz = pytz.timezone("Europe/Istanbul")
@@ -3760,8 +3784,19 @@ def hisse_analiz_et(
         if not sikisma_veya_patlama_aktif:
             if any(etiket in karar for etiket in olumsuz_etiketler):
                 return None, None
-# ==================== PARÇA 16 / 26 (GÜNCEL v22.1 - TUTARLI TEMKİNLİ YORUM & 5 GRUPLU SKOR) ====================
-    # 1. GRUP: Trend ve Yön (Maks. 25 Puan — tekrarlayan trend indikatörleri dengelendi)
+# ==================== PARÇA 16 / 26 (KISIM A - GÜNCEL v22.6 - SESSİZ MAL TOPLAMA RVOL & 5 GRUPLU SKOR) ====================
+    # Son 3 Günün Ortalama Hacmi / Son 20 Günün Ortalama Hacmi (Sessiz Mal Toplama İvmesi)
+    son3_ort_h = float(df.get("Volume").iloc[:-1].tail(3).mean()) if len(df) >= 5 else ort_h20
+    rvol_3g = round(son3_ort_h / ort_h20, 2) if ort_h20 > 0 else 1.0
+    sessiz_mal_toplama = bool(
+        (rvol_3g >= 1.25)
+        and (cmf_son >= 0.03)
+        and obv_pozitif
+        and (-1.0 <= getiri_5g <= 7.5)
+        and (kapanis >= ema21 * 0.99)
+    )
+
+    # 1. GRUP: Trend ve Yön (Maks. 25 Puan)
     trend_puani = 0
     if st_son_yon == 1:
         trend_puani += 8
@@ -3787,6 +3822,8 @@ def hisse_analiz_et(
         para_hacim_puani += 9
     elif hacim_x >= 1.15:
         para_hacim_puani += 5
+    if sessiz_mal_toplama:
+        para_hacim_puani += 3
     para_hacim_puani = min(para_hacim_puani, 25)
 
     # 3. GRUP: Momentum (Maks. 20 Puan)
@@ -3835,6 +3872,9 @@ def hisse_analiz_et(
     piyasa_puani = int(np.clip(piyasa_puani, 0, 10))
 
     skor = trend_puani + para_hacim_puani + momentum_puani + yapi_puani + piyasa_puani
+
+    if sessiz_mal_toplama:
+        ozet += f" | 🏦 Sessiz Mal Toplama (3G Hacim: {rvol_3g:.2f}x, Para Girişi Pozitif)"
 
     kap_skor_etki = 0
     kap_not = ""
@@ -3890,7 +3930,7 @@ def hisse_analiz_et(
         if sektor_rolatif_guc is not None
         else f"{sektor_kodu}: Veri Yok (puan katkısı yok)"
     )
-
+# ==================== PARÇA 16 / 26 (KISIM B - GÜNCEL v22.6 - SÖZLÜK & KONTROL ZEKÂSI) ====================
     sonuc_dict = {
         "Hisse": temiz,
         "Karar / Sinyal": karar,
@@ -3928,6 +3968,7 @@ def hisse_analiz_et(
         "Williams %R": round(willr_son, 1),
         "Aroon (Up/Down)": f"{aroon_up:.0f} / {aroon_down:.0f}",
         "CMF Para Girişi": round(cmf_son, 2),
+        "3G Hacim İvmesi": rvol_3g,
         "Robot Özeti": ozet
     }
     kontrol = kontrol_zekasi_degerlendir(df, sonuc_dict, vade=vade)
@@ -4728,8 +4769,42 @@ sekme1, sekme2, sekme3, sekme4, sekme5 = st.tabs((
     "⚖️ Kıyaslama",
     "💼 Portföy"
 ))
-# ==================== PARÇA 20 / 26 (2. YARI - GÜNCEL v22.0 - ERKEN KIRILIM & HIZ KORUMALI) ====================
+# ==================== PARÇA 20 / 26 (2. YARI - GÜNCEL v22.5 - TEKLİ STRATEJİ & HAZIR PROFİLLER) ====================
 with sekme1:
+    st.markdown("##### ⚡ Tek Tıkla Hazır Tarama Profilleri")
+    p_col1, p_col2, p_col3, p_col4 = st.columns(4)
+    with p_col1:
+        if st.button("🎯 Standart Elit Tarama", use_container_width=True, key="profil_standart_btn"):
+            st.session_state["tarama_strateji_sec"] = "🎯 Standart Elit Tarama (Dengeli)"
+            st.session_state["tarama_min_hacim_num"] = 0.95
+            st.session_state["tarama_rsi_slider"] = (42, 68)
+            st.session_state["tarama_fk_chk"] = False
+            st.session_state["tarama_trend_chk"] = True
+            st.rerun()
+    with p_col2:
+        if st.button("⚡ Sabah Erken Kırılım", use_container_width=True, key="profil_sabah_btn"):
+            st.session_state["tarama_vade_sec"] = "Günlük Al-Sat"
+            st.session_state["tarama_strateji_sec"] = "⚡ Erken Tavan / İlk Kırılım Avcısı (%1.2 - %4.5 | ≥1.55x)"
+            st.session_state["tarama_min_hacim_num"] = 1.55
+            st.session_state["tarama_rsi_slider"] = (45, 72)
+            st.session_state["tarama_trend_chk"] = True
+            st.rerun()
+    with p_col3:
+        if st.button("🔥 Hacimli Sıkışma Avı", use_container_width=True, key="profil_sikisma_btn"):
+            st.session_state["tarama_strateji_sec"] = "⚡ Sadece Hacimli Sıkışmalar (Hazırlık | ≥1.20x)"
+            st.session_state["tarama_min_hacim_num"] = 1.20
+            st.session_state["tarama_rsi_slider"] = (38, 72)
+            st.rerun()
+    with p_col4:
+        if st.button("💎 Ucuz & Güçlü Bilanço", use_container_width=True, key="profil_temel_btn"):
+            st.session_state["tarama_vade_sec"] = "Orta Vade"
+            st.session_state["tarama_strateji_sec"] = "🎯 Standart Elit Tarama (Dengeli)"
+            st.session_state["tarama_fk_chk"] = True
+            st.session_state["tarama_max_fk_num"] = 15.0
+            st.session_state["tarama_min_hacim_num"] = 0.90
+            st.session_state["tarama_trend_chk"] = True
+            st.rerun()
+
     with st.expander(
         "⚙️ Vade Seçimi ve Tarama Ayarları", expanded=True
     ):
@@ -4743,24 +4818,28 @@ with sekme1:
                 index=0,
                 key="tarama_vade_sec"
             )
-            momentum_avcisi = st.checkbox(
+            strateji_secenekleri = [
+                "🎯 Standart Elit Tarama (Dengeli)",
                 "⚡ Erken Tavan / İlk Kırılım Avcısı (%1.2 - %4.5 | ≥1.55x)",
-                value=False,
-                help=(
-                    "Henüz tavana yaklaşmadan (%1.20 - %4.50 arası), en az 1.55x "
-                    "hacim ve güçlü para girişiyle zirveye yakın ivmelenen erken adayları yakalar."
-                ),
-                key="tarama_momentum_avcisi_chk"
+                "🚀 Sadece Onaylı Patlamalar (%0.55 - %4.20 | ≥1.25x)",
+                "⚡ Sadece Hacimli Sıkışmalar (Hazırlık | ≥1.20x)",
+                "🔥 Sadece Sıkışma Adayları (Tüm Hazırlık)",
+                "📡 Piyasa Röntgeni (Tüm Yönler: Al / Bekle / Sat)"
+            ]
+            secili_strateji = st.selectbox(
+                "Tarama Stratejisi (Çakışma Korumalı)",
+                options=strateji_secenekleri,
+                index=0,
+                help="Tek seferde bir ana strateji seçerek filtre çakışmalarını önler.",
+                key="tarama_strateji_sec"
             )
-            piyasa_rontgeni = st.checkbox(
-                "📡 Piyasa Röntgeni (Tüm Yönler: -%10 / +%10)",
-                value=False,
-                help=(
-                    "İşaretlendiğinde aşağı kırılım başlayan ve beklemede "
-                    "olan hisseleri de gösterir."
-                ),
-                key="tarama_piyasa_rontgeni_chk"
-            )
+
+            momentum_avcisi = (secili_strateji == strateji_secenekleri[1])
+            sadece_patlama = (secili_strateji == strateji_secenekleri[2])
+            sadece_hacimli_sikisma = (secili_strateji == strateji_secenekleri[3])
+            sadece_sikisma = (secili_strateji == strateji_secenekleri[4])
+            piyasa_rontgeni = (secili_strateji == strateji_secenekleri[5])
+
             sadece_bist100 = st.checkbox(
                 "🏛️ Sadece BIST 100 Hisseleri",
                 value=False,
@@ -4775,21 +4854,6 @@ with sekme1:
                     "dirence çok yakın hisseleri eler."
                 ),
                 key="tarama_elit_mod_chk"
-            )
-            trend_sarti = st.checkbox(
-                "📈 Yükseliş Trendi Şartı (EMA9 & VWAP Üstü)",
-                value=True,
-                help="Sadece yükseliş trendine girmiş hisseleri filtreler.",
-                key="tarama_trend_chk"
-            )
-            sadece_al_bolgesi = st.checkbox(
-                "🟢 Sadece 'ALINABİLİR' Sinyalleri",
-                value=False,
-                help=(
-                    "Yalnızca yukarı kırılımı ve trendi onaylanmış net alım "
-                    "sinyallerini gösterir."
-                ),
-                key="tarama_guclu_al_chk"
             )
         with f2:
             rsi_aralik = st.slider(
@@ -4811,6 +4875,42 @@ with sekme1:
                     "en fazla %2.40 ile sınırlandırılır."
                 ),
                 key="tarama_max_gunluk_slider"
+            )
+            trend_sarti = st.checkbox(
+                "📈 Yükseliş Trendi Şartı (EMA9 & VWAP Üstü)",
+                value=True,
+                help="Sadece yükseliş trendine girmiş hisseleri filtreler.",
+                key="tarama_trend_chk"
+            )
+            sadece_al_bolgesi = st.checkbox(
+                "🟢 Sadece 'ALINABİLİR' Sinyalleri",
+                value=False,
+                help=(
+                    "Yalnızca yukarı kırılımı ve trendi onaylanmış net alım "
+                    "sinyallerini gösterir."
+                ),
+                key="tarama_guclu_al_chk"
+            )
+        with f3:
+            min_hacim = st.number_input(
+                "Min. Hacim Artışı (x kat)",
+                min_value=0.1,
+                max_value=10.0,
+                value=0.95,
+                step=0.05,
+                help=(
+                    "20 günlük ortalama hacme göre minimum hacim katı."
+                ),
+                key="tarama_min_hacim_num"
+            )
+            varsayilan_tl = 35.0 if vade_secimi == "Günlük Al-Sat" else 20.0
+            min_tl_milyon = st.number_input(
+                "Min. İşlem Hacmi (Milyon TL)",
+                min_value=0.0,
+                max_value=1000.0,
+                value=varsayilan_tl,
+                step=5.0,
+                key="tarama_min_tl_num"
             )
             fk_aktif = st.checkbox(
                 "💰 F/K Oranı Filtresi",
@@ -4838,54 +4938,6 @@ with sekme1:
                     "üzeri olanları seçer."
                 ),
                 key="tarama_yuksek_karne_chk"
-            )
-        with f3:
-            min_hacim = st.number_input(
-                "Min. Hacim Artışı (x kat)",
-                min_value=0.1,
-                max_value=10.0,
-                value=0.95,
-                step=0.05,
-                help=(
-                    "20 günlük ortalama hacme göre minimum hacim katı."
-                ),
-                key="tarama_min_hacim_num"
-            )
-            varsayilan_tl = 35.0 if vade_secimi == "Günlük Al-Sat" else 20.0
-            min_tl_milyon = st.number_input(
-                "Min. İşlem Hacmi (Milyon TL)",
-                min_value=0.0,
-                max_value=1000.0,
-                value=varsayilan_tl,
-                step=5.0,
-                key="tarama_min_tl_num"
-            )
-            sadece_patlama = st.checkbox(
-                "🚀 Sadece Onaylı Patlamalar (%0.55 - %4.20 | ≥1.25x)",
-                value=False,
-                help=(
-                    "Yatay sıkışmayı %0.55 - %4.20 arası erken prim ve en az "
-                    "1.25x hacimle yukarı kıran hisseleri gösterir."
-                ),
-                key="tarama_patlama_chk"
-            )
-            sadece_sikisma = st.checkbox(
-                "🔥 Sadece Sıkışma Adayları (-%2.0 / +%3.2 | Hazırlık)",
-                value=False,
-                help=(
-                    "Henüz patlamamış ama pozitif momentumla sıkışan "
-                    "hazırlık hisselerini listeler."
-                ),
-                key="tarama_sikisma_chk"
-            )
-            sadece_hacimli_sikisma = st.checkbox(
-                "⚡ Sadece Hacimli Sıkışmalar (-%2.0 / +%3.2 | ≥1.20x)",
-                value=False,
-                help=(
-                    "Yatay sıkışmada olup hacmi en az 1.20x veya "
-                    "belirlediğiniz Min. Hacim Artışı katına ulaşmış hisseleri süzer."
-                ),
-                key="tarama_hacimli_sikisma_chk"
             )
 
     maks_aday_sayisi = 15
@@ -5137,7 +5189,7 @@ with sekme1:
                     (ema21_ustu_sayac / gecerli_piyasa_sayac) * 100.0, 1
                 )
                 st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"                
-# ==================== PARÇA 21 / 26 (KISIM B1 - GÜNCEL v22.0 - TAM HİZALI) ====================
+# ==================== PARÇA 21 / 26 (KISIM B1 - GÜNCEL v22.6 - GÜNLÜK AL-SAT TAM 1S ONAYLI) ====================
             if sonuclar:
                 herhangi_sikisma_tarama = bool(sadece_sikisma or sadece_hacimli_sikisma)
                 on_eleme_limiti = (
@@ -5147,7 +5199,7 @@ with sekme1:
                 kota_dilim = max(12, on_eleme_limiti // 3)
                 st.write(
                     f"🔎 En güçlü **{min(len(sonuclar), on_eleme_limiti)}** "
-                    "aday canlı fiyat, geçmiş karne ve saatlik VWAP ile doğrulanıyor..."
+                    "aday canlı fiyat, geçmiş karne ve saatlik (1S) VWAP ile doğrulanıyor..."
                 )
 
                 df_tum_adaylar = pd.DataFrame(sonuclar)
@@ -5233,6 +5285,17 @@ with sekme1:
                     sp_guncel = str(satir_dict.get("Sıkışma / Patlama", ""))
                     canli_getiri = float(satir_dict.get("Günlük (%)", 0.0))
 
+                    # Tüm Günlük Al-Sat adayları için 1 Saatlik (1S) canlı trend & VWAP doğrulaması
+                    if vade_secimi == "Günlük Al-Sat" and not piyasa_rontgeni and not herhangi_sikisma_tarama:
+                        _, _, onay_1s, var_1s, _, _, rsi_1s, _, svwap_1s = (
+                            gun_ici_coklu_onay_kontrol_et(kod_h, sadece_1h=True)
+                        )
+                        if var_1s and (not onay_1s or rsi_1s > 75.0):
+                            return None, None
+                        guncel_f_kontrol = float(satir_dict.get("Güncel Fiyat") or 0.0)
+                        if svwap_1s > 0 and guncel_f_kontrol < (svwap_1s * 0.996):
+                            return None, None
+
                     if herhangi_sikisma_tarama and (
                         "SIKIŞTI" not in sp_guncel
                         and "SIKIŞTI" not in karar_guncel
@@ -5246,14 +5309,6 @@ with sekme1:
                             return None, None
                         min_p_esik = 0.40 if xu_degisim <= -0.80 else 0.55
                         if canli_getiri < min_p_esik or canli_getiri > 4.20:
-                            return None, None
-                        _, _, onay_1s, var_1s, _, _, rsi_1s, _, svwap_1s = (
-                            gun_ici_coklu_onay_kontrol_et(kod_h, sadece_1h=True)
-                        )
-                        if var_1s and (not onay_1s or rsi_1s > 74.0):
-                            return None, None
-                        guncel_f_kontrol = float(satir_dict.get("Güncel Fiyat") or 0.0)
-                        if svwap_1s > 0 and guncel_f_kontrol < (svwap_1s * 0.998):
                             return None, None
 
                     if not piyasa_rontgeni and not herhangi_sikisma_tarama and not sadece_patlama:
