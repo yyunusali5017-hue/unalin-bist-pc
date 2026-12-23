@@ -6998,7 +6998,7 @@ with sekme2:
             }
         except Exception:
             return None
-# ==================== PARÇA 26 / 26 (KISIM 2C-1 - GÜNCEL v22.1 - BASKILI PİYASA UYUMLU) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-1 - GÜNCEL v23.4 - KAP RİSKLİ KESİN ELEMELİ TAM PARÇA) ====================
     if yarin_tara_btn:
         gc.collect()
         yarin_durum = st.status("🌅 Tüm BIST hisseleri yarın açılış potansiyeli için taranıyor...", expanded=True)
@@ -7089,11 +7089,8 @@ with sekme2:
                     for hb in haberler_kap:
                         b_kucuk = hb.get("baslik", "").lower()
                         if any(rk in b_kucuk for rk in risk_kelimeler):
-                            p_mevcut = max(0, p_mevcut - 18)
-                            aday_item["Tahmin Sebepleri"] = (
-                                "⚠️ KAP Riskli Haber • " + aday_item["Tahmin Sebepleri"]
-                            )
-                            break
+                            # KAP riskli bildirimi olan hisseyi puanı kaç olursa olsun yarın açılış listesinden doğrudan ele
+                            return None
                         elif any(pk in b_kucuk for pk in poz_kelimeler):
                             p_mevcut = min(100, p_mevcut + 4)
                             aday_item["Tahmin Sebepleri"] = (
