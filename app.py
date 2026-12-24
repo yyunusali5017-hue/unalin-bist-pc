@@ -25,10 +25,10 @@ except Exception:
 warnings.filterwarnings("ignore")
 
 st.set_page_config(
-    page_title="Ünalın BIST Robotu Pro v25.5",
+    page_title="Ünalın BIST Robotu Pro v25.6",
     layout="wide"
 )
-st.title("📈 Ünalın BIST Robotu Pro v25.5")
+st.title("📈 Ünalın BIST Robotu Pro v25.6")
 st.markdown("""
 <style>
 html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="stMetricValue"] {
@@ -4974,15 +4974,15 @@ with sekme1:
         toplam_sermaye=toplam_sermaye_input,
         risk_yuzde=risk_yuzde_input
     )
-# ==================== PARÇA 21 / 26 (KISIM A1 - v25.1 - RÖNTGEN HIZ & 1GB RAM OPTİMİZASYONU) ====================
-    @st.cache_data(ttl=300, max_entries=1, show_spinner=False)
+# ==================== PARÇA 21 / 26 (KISIM A1 - v25.6 - 1GB RAM & PAKET OPTİMİZASYONU) ====================
+    @st.cache_data(ttl=300, max_entries=2, show_spinner=False)
     def _piyasa_verisi_cek_önbellekli(hisse_listesi_tuple, periyot):
         sonuc_sozluk = {}
         liste = list(hisse_listesi_tuple)
 
-        # 1. Aşama: Hızlı toplu Yahoo Finance denemesi
-        for i in range(0, len(liste), 90):
-            paket = liste[i:i + 90]
+        # 1. Aşama: 1 GB RAM uyumlu 45'erli hızlı toplu Yahoo Finance paketi
+        for i in range(0, len(liste), 45):
+            paket = liste[i:i + 45]
             try:
                 veri = yf.download(
                     paket, period=periyot, group_by="ticker",
@@ -5013,7 +5013,7 @@ with sekme1:
             except Exception:
                 pass
 
-        # 2. Aşama: Yahoo Finance sunucu IP'sini engellediyse paralel borsapy ile doğrudan çek
+        # 2. Aşama: Yahoo Finance yanıt vermezse 4 iş parçacığıyla güvenli borsapy yedeği
         eksik_semboller = [s for s in liste if s not in sonuc_sozluk]
         if len(sonuc_sozluk) < max(5, len(liste) // 3) and eksik_semboller:
             def _bp_tekil_yedek(sembol_ad):
@@ -5034,7 +5034,7 @@ with sekme1:
                     pass
                 return sembol_ad, None
 
-            with ThreadPoolExecutor(max_workers=8) as bp_havuzu:
+            with ThreadPoolExecutor(max_workers=4) as bp_havuzu:
                 for s_ad, d_res in bp_havuzu.map(_bp_tekil_yedek, eksik_semboller):
                     if d_res is not None:
                         sonuc_sozluk[s_ad] = d_res
@@ -5077,7 +5077,6 @@ with sekme1:
         if not tv_map:
             return hisse_listesi
 
-        # Piyasa Röntgeni modunda 624 hissenin tamamı yerine en aktif 150 hisseyi (Yükselen + Düşen + Hacimli) seçer
         if piyasa_rontgeni:
             skorlu_rontgen = []
             for sembol in hisse_listesi:
@@ -5131,7 +5130,7 @@ with sekme1:
                             continue
             elenmemis.append(sembol)
         return elenmemis if elenmemis else hisse_listesi
-# ==================== PARÇA 21 / 26 (KISIM A2 - GÜNCEL v23.3 - F/K & DÜŞÜK PRİM ÖNCELİKLİ TAM PARÇA) ====================
+# ==================== PARÇA 21 / 26 (KISIM A2 - v25.6 - 45'Lİ PAKET & 12 YEDEK HAFIZA) ====================
     oto_tetik = st.session_state.pop("otomatik_tarama_tetikle", False)
     if st.button(
         "🚀 Elit Piyasa Taramasını Başlat",
@@ -5149,7 +5148,7 @@ with sekme1:
             else ("1y" if vade_secimi == "Orta Vade" else "6mo")
         )
 
-        durum_kutusu = st.status("🚀 Hızlı ön eleme ve düşük bellek modunda tarama başlatıldı...", expanded=True)
+        durum_kutusu = st.status("🚀 Hızlı ön eleme ve 1 GB RAM koruma modunda tarama başlatıldı...", expanded=True)
         with durum_kutusu:
             hisseler_tum, temel_veriler = liste_getir()
             ham_liste = (
@@ -5178,10 +5177,10 @@ with sekme1:
             if elenen_adet > 0:
                 st.write(
                     f"⚡ TradingView ön elemesiyle **{elenen_adet}** hisse anında elendi; "
-                    f"kalan **{len(hisseler)}** güçlü aday güç sırasıyla taranıyor..."
+                    f"kalan **{len(hisseler)}** güçlü aday 45'erli paketlerle taranıyor..."
                 )
             else:
-                st.write(f"📡 **{len(hisseler)}** hisse güç sırasıyla 90'arlı paketler halinde taranıyor...")
+                st.write(f"📡 **{len(hisseler)}** hisse güç sırasıyla 45'erli paketler halinde taranıyor...")
             ilerleme = st.progress(0)
 
             ema21_ustu_sayac = 0
@@ -5221,11 +5220,11 @@ with sekme1:
                     pass
                 return sembol, df_hisse, ema21_durum, satir_sonuc
 
-            for p_idx in range(0, len(hisseler), 90):
-                paket = hisseler[p_idx:p_idx + 90]
+            for p_idx in range(0, len(hisseler), 45):
+                paket = hisseler[p_idx:p_idx + 45]
                 paket_veri = _piyasa_verisi_cek_önbellekli(tuple(paket), indirme_periyodu)
 
-                with ThreadPoolExecutor(max_workers=3) as tarama_havuzu:
+                with ThreadPoolExecutor(max_workers=2) as tarama_havuzu:
                     for sembol, df_h, ema21_durum, satir_sonuc in tarama_havuzu.map(
                         _paralel_hisse_tara, paket_veri.items()
                     ):
@@ -5235,13 +5234,16 @@ with sekme1:
                                 ema21_ustu_sayac += 1
                         if satir_sonuc is not None:
                             sonuclar.append(satir_sonuc)
-                            toplu_veri[sembol] = df_h.tail(120).copy()
-                        elif len(toplu_veri) < 25 and len(df_h) >= 80:
+                            if len(toplu_veri) < 35:
+                                toplu_veri[sembol] = df_h.tail(120).copy()
+                        elif len(toplu_veri) < 12 and len(df_h) >= 80:
                             toplu_veri[sembol] = df_h.tail(120).copy()
 
+                paket_veri.clear()
                 islenen_sayac = min(p_idx + len(paket), toplam_aday_islem)
                 ilerleme.progress(min(islenen_sayac / toplam_aday_islem, 1.0))
-                gc.collect()
+                if (p_idx // 45) % 2 == 1:
+                    gc.collect()
 
             if gecerli_piyasa_sayac == 0 and not sonuclar:
                 durum_kutusu.update(label="⚠️ Veri sağlayıcı yanıt vermedi", state="error")
@@ -5269,15 +5271,15 @@ with sekme1:
                 st.session_state["piyasa_genisligi_yuzde"] = round(
                     (ema21_ustu_sayac / gecerli_piyasa_sayac) * 100.0, 1
                 )
-                st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"     
-# ==================== PARÇA 21 / 26 (KISIM B1 - v25.5 - 1H VWAP TEYİDİ & ENDEKS KALKANI) ====================
+                st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"
+# ==================== PARÇA 21 / 26 (KISIM B1 - v25.6 - İLK 15 ADAYDA 1H VWAP TEYİDİ) ====================
             if sonuclar:
                 herhangi_sikisma_tarama = bool(sadece_sikisma or sadece_hacimli_sikisma)
                 on_eleme_limiti = (
-                    45 if (herhangi_sikisma_tarama or sadece_patlama)
-                    else min(max(maks_aday_sayisi + 10, 22), 25)
+                    28 if (herhangi_sikisma_tarama or sadece_patlama)
+                    else 15
                 )
-                kota_dilim = max(12, on_eleme_limiti // 3)
+                kota_dilim = max(8, on_eleme_limiti // 3)
                 st.write(
                     f"🔎 En güçlü **{min(len(sonuclar), on_eleme_limiti)}** "
                     "aday canlı fiyat, geçmiş karne ve 1 saatlik (1h) VWAP ile doğrulanıyor..."
@@ -5345,10 +5347,14 @@ with sekme1:
                         canli_f = round(float(tv_son), 2) if (tv_son and float(tv_son) > 0) else 0.0
 
                     islenmis_g_df = None
-                    if sembol_yenile in toplu_veri:
+                    kaynak_df_tek = toplu_veri.get(sembol_yenile)
+                    if kaynak_df_tek is None:
+                        kaynak_df_tek = sembol_verisi_indir(kod_h, period=indirme_periyodu)
+
+                    if kaynak_df_tek is not None:
                         guncel_satir, g_df = hisse_analiz_et(
                             sembol_yenile,
-                            toplu_veri[sembol_yenile],
+                            kaynak_df_tek,
                             temel_veriler,
                             filtre_uygula=False,
                             ayarlar=ayarlar_sozluk,
@@ -5366,7 +5372,6 @@ with sekme1:
                     sp_guncel = str(satir_dict.get("Sıkışma / Patlama", ""))
                     canli_getiri = float(satir_dict.get("Günlük (%)", 0.0))
 
-                    # 1 Saatlik (1h) VWAP & EMA9 Son Onay Teyidi (Günlük Al-Sat & Patlama)
                     if (
                         not piyasa_rontgeni
                         and not dip_donus_modu
@@ -5416,7 +5421,7 @@ with sekme1:
                             if vade_secimi == "Orta Vade" and canli_getiri <= -3.5:
                                 return None, None
 
-                    return satir_dict, islenmis_g_df
+                    return satir_dict, islenmis_g_df   
 # ==================== PARÇA 21 / 26 (KISIM B2-1 - 1. YARI - GÜNCEL v23.1) ====================
                 aday_listesi = df_on_eleme.to_dict("records")
                 dogrulama_baslangic = time.time()
@@ -5584,7 +5589,7 @@ with sekme1:
                     "Alternatif olarak **'🔄 Dip Dönüş & Uyumsuzluk'** veya **'💎 Değer & Kârlılık'** "
                     "stratejisine geçebilirsiniz."
                 )                         
-# ==================== PARÇA 21 / 26 (KISIM B2-2 - GÜNCEL v15.5 - PC GRAFİK HIZ KORUMALI) ====================
+# ==================== PARÇA 21 / 26 (KISIM B2-2 - v25.6 - SON 20/50/100 İŞLEM KARNE ÖZETİ) ====================
     st.caption(
         "Not: Teknik uyum/güven puanı geçmişte kalibre edilmiş başarı "
         "olasılığı değildir. Canlı seans verileri geçici olabilir."
@@ -5632,6 +5637,37 @@ with sekme1:
             hide_index=True,
             column_config=sutun_ayarlari_getir()
         )
+
+        # Stratejinin Son 20 / 50 / 100 İşlem Başarı Özeti
+        karne_kayitlar = []
+        for _, r_k in df_sonuc.iterrows():
+            m_k = re.search(r"\((\d+)/(\d+)\)", str(r_k.get("Geçmiş Başarı", "")))
+            if m_k:
+                karne_kayitlar.append((int(m_k.group(1)), int(m_k.group(2))))
+
+        if karne_kayitlar:
+            def _dilim_basari_hesapla(hedef_islem):
+                top_bas, top_isl = 0, 0
+                for b_s, t_s in karne_kayitlar:
+                    if top_isl >= hedef_islem:
+                        break
+                    alinan = min(t_s, hedef_islem - top_isl)
+                    oran_h = b_s / max(t_s, 1)
+                    top_bas += round(alinan * oran_h)
+                    top_isl += alinan
+                yuzde = (top_bas / top_isl * 100.0) if top_isl > 0 else 0.0
+                return top_bas, top_isl, yuzde
+
+            b20, t20, y20 = _dilim_basari_hesapla(20)
+            b50, t50, y50 = _dilim_basari_hesapla(50)
+            b100, t100, y100 = _dilim_basari_hesapla(100)
+            ort_sinyal_g = pd.to_numeric(df_sonuc.get("Ort. Sinyal Getiri (%)"), errors="coerce").mean()
+
+            km1, km2, km3, km4 = st.columns(4)
+            km1.metric("📊 Son 20 Sinyal Başarısı", f"%{y20:.1f}" if t20 > 0 else "-", f"{b20}/{t20} İşlem" if t20 > 0 else None)
+            km2.metric("📈 Son 50 Sinyal Başarısı", f"%{y50:.1f}" if t50 > 0 else "-", f"{b50}/{t50} İşlem" if t50 > 0 else None)
+            km3.metric("🏆 Son 100 Sinyal Başarısı", f"%{y100:.1f}" if t100 > 0 else "-", f"{b100}/{t100} İşlem" if t100 > 0 else None)
+            km4.metric("💰 Ort. Geçmiş Sinyal Getirisi", f"%{ort_sinyal_g:+.2f}" if pd.notna(ort_sinyal_g) else "-")
 
         pt1, pt2 = st.columns((2, 1.5))
         with pt1:
@@ -5691,7 +5727,7 @@ with sekme1:
         st.download_button(
             "📥 Excel Olarak İndir",
             data=buffer.getvalue(),
-            file_name="unalin_bist_robotu_pro_v15_tarama.xlsx",
+            file_name="unalin_bist_robotu_pro_v25_6_tarama.xlsx",
             mime=(
                 "application/vnd.openxmlformats-officedocument."
                 "spreadsheetml.sheet"
