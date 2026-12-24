@@ -25,10 +25,10 @@ except Exception:
 warnings.filterwarnings("ignore")
 
 st.set_page_config(
-    page_title="Ünalın BIST Robotu Pro v25.0",
+    page_title="Ünalın BIST Robotu Pro v25.5",
     layout="wide"
 )
-st.title("📈 Ünalın BIST Robotu Pro v25.0")
+st.title("📈 Ünalın BIST Robotu Pro v25.5")
 st.markdown("""
 <style>
 html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="stMetricValue"] {
@@ -2980,7 +2980,6 @@ def hisse_analiz_et(
             min(max(h2_uzun, hedef_1 + (atr * 2.00)), kapanis * 1.85), 2
         )
 
-    # Güncel fiyat destek bandının altına sarktıysa kırılmış eski direnci destek gösterme
     if al_ust > kapanis * 1.002:
         al_ust = round(kapanis * 0.995, 2)
         al_alt = round(max(stop_loss + (atr * 0.25), al_ust * 0.975), 2)
@@ -3031,7 +3030,7 @@ def hisse_analiz_et(
     ):
         if rr_oran < min_rr_esik:
             return None, None
- ==================== PARÇA 15 / 26 (KISIM 1A - v25.5 - ENDEKS KALKANI & ZİRVE KORUMA) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1A - v25.5 - ENDEKS KALKANI & ZİRVE KORUMA) ====================
     if hizli_tarama and not ayarlar.get("sadece_yuksek_karne", False):
         gecmis_adet, gecmis_oran, gecmis_getiri, karne_ozet, guven_puani = (
             0, 50.0, 0.0, "Aday Doğrulamada", 50
@@ -3100,7 +3099,6 @@ def hisse_analiz_et(
         )
     )
 
-    # Akıllı Endeks & Sektör Düşüş Kalkanı (v25.5)
     endeks_veya_sektor_zayif = bool(
         (endeks_degisim <= -0.60)
         or (sektor_degisim is not None and sektor_degisim <= -0.75)
