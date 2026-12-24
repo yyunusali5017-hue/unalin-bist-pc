@@ -204,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (v25.0 - TAM ÇALIŞAN CANLI KAYNAKLAR) ====================
+# ==================== PARÇA 2 / 26 (GÜNCEL v22.1 - BORSAPY FAST_INFO ANLIK ÖNCELİKLİ) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -248,7 +248,11 @@ def sembol_verisi_indir(temiz_kod, period="2y"):
     yf_sembol = f"{kod}.IS"
     try:
         df = yf.download(
-            yf_sembol, period=period, auto_adjust=True, progress=False, timeout=5
+            yf_sembol,
+            period=period,
+            auto_adjust=True,
+            progress=False,
+            timeout=5
         )
         if df is not None and not df.empty:
             if isinstance(df.columns, pd.MultiIndex):
@@ -279,27 +283,28 @@ def _tr_sayi_coz(metin):
     except Exception:
         return None
 
-def _google_finance_canli_cek(temiz_kod, headers):
-    try:
-        gf_url = "https://google.com" + f"{temiz_kod}:IST"
-        r = requests.get(gf_url, headers=headers, timeout=2.5)
-        if r.status_code == 200:
-            html = r.text
-            m_fiyat = re.search(r'data-last-price="([0-9.]+)"', html)
-            m_onc = re.search(r'Previous close</div><div[^>]*>[^0-9]*([0-9.,]+)', html)
-            s_val = _tr_sayi_coz(m_fiyat.group(1)) if m_fiyat else None
-            o_val = _tr_sayi_coz(m_onc.group(1)) if m_onc else None
-            if s_val:
-                return s_val, o_val
-    except Exception:
-        pass
-    return None, None
+def _borsapy_fast_info_cek(temiz_kod):
+    def _sorgu():
+        t = bp.Ticker(temiz_kod)
+        fi = getattr(t, "fast_info", None)
+        if fi is not None:
+            son = _tr_sayi_coz(getattr(fi, "last_price", None) or (fi.get("lastPrice") if isinstance(fi, dict) else None))
+            onc = _tr_sayi_coz(getattr(fi, "previous_close", None) or (fi.get("previousClose") if isinstance(fi, dict) else None))
+            vol = _tr_sayi_coz(getattr(fi, "last_volume", None) or (fi.get("lastVolume") if isinstance(fi, dict) else None))
+            if son:
+                return son, onc, vol
+        return None, None, None
+    return _zaman_asimli_calistir(_sorgu, sure=2.0, varsayilan=(None, None, None))
 
 def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
     try:
         bp_ana = "https://hurriyet.com.tr"
         bp_url = f"{bp_ana}/api/v1/borsa/hisseyuzeysel/{temiz_kod}"
-        r = requests.get(bp_url, headers={**headers, "Referer": bp_ana + "/"}, timeout=2.0)
+        r = requests.get(
+            bp_url,
+            headers={**headers, "Referer": bp_ana + "/"},
+            timeout=2.0
+        )
         if r.status_code == 200:
             veri = r.json().get("data", {}).get("hisseYuzeysel", {})
             if isinstance(veri, dict):
@@ -324,9 +329,25 @@ def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
         pass
     return None, None, None
 
+def _google_finance_canli_cek(temiz_kod, headers):
+    try:
+        gf_url = f"https://google.com{temiz_kod}:IST"
+        r = requests.get(gf_url, headers=headers, timeout=2.5)
+        if r.status_code == 200:
+            html = r.text
+            m_fiyat = re.search(r'data-last-price="([0-9.]+)"', html)
+            m_onc = re.search(r'Previous close</div><div[^>]*>[^0-9]*([0-9.,]+)', html)
+            s_val = _tr_sayi_coz(m_fiyat.group(1)) if m_fiyat else None
+            o_val = _tr_sayi_coz(m_onc.group(1)) if m_onc else None
+            if s_val:
+                return s_val, o_val
+    except Exception:
+        pass
+    return None, None
+
 def _mynet_anlik_fiyat_cek(temiz_kod, headers):
     try:
-        mn_url = "https://mynet.com" + f"{temiz_kod.lower()}/"
+        mn_url = f"https://mynet.com{temiz_kod.lower()}/"
         r = requests.get(mn_url, headers=headers, timeout=2.5)
         if r.status_code == 200:
             html = r.text
@@ -356,12 +377,18 @@ def _tradingview_tekil_fiyat_cek(temiz_kod):
 @st.cache_data(ttl=5, max_entries=40, show_spinner=False)
 def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36",
+        "User-Agent": (
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+            "AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36"
+        ),
         "Accept": "text/html,application/json,text/plain,*/*",
         "Accept-Language": "tr-TR,tr;q=0.9,en-US;q=0.8",
         "Cache-Control": "no-cache"
     }
-    son_fiyat, onceki_fiyat, hacim_deger = None, None, None
+
+    son_fiyat = None
+    onceki_fiyat = None
+    hacim_deger = None
 
     if api_url and api_url.strip():
         try:
@@ -382,6 +409,15 @@ def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
                             break
         except Exception:
             pass
+
+    if son_fiyat is None or onceki_fiyat is None or hacim_deger is None:
+        fi_s, fi_o, fi_v = _borsapy_fast_info_cek(temiz_kod)
+        if son_fiyat is None and fi_s:
+            son_fiyat = fi_s
+        if onceki_fiyat is None and fi_o:
+            onceki_fiyat = fi_o
+        if hacim_deger is None and fi_v:
+            hacim_deger = fi_v
 
     if son_fiyat is None or onceki_fiyat is None or hacim_deger is None:
         bp_s, bp_o, bp_v = _bigpara_anlik_fiyat_cek(temiz_kod, headers)
@@ -416,7 +452,6 @@ def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
             hacim_deger = tv_vol
 
     return son_fiyat, onceki_fiyat, hacim_deger
-
 # ==================== PARÇA 3 / 26 (KISIM A - GÜNCEL v11.0 - TEMİZ & DİNAMİK SEKTÖR) ====================
 BANKA_HISSELERI = {
     "AKBNK", "GARAN", "ISCTR", "YKBNK", "HALKB",
@@ -2996,7 +3031,7 @@ def hisse_analiz_et(
     ):
         if rr_oran < min_rr_esik:
             return None, None
-# ==================== PARÇA 15 / 26 (KISIM 1A - GÜNCEL v22.9 - 24 SAAT KESİNTİSİZ TARAMA) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1A - GÜNCEL v22.10 - ESNEK ZİRVE TOLERANSI) ====================
     if hizli_tarama and not ayarlar.get("sadece_yuksek_karne", False):
         gecmis_adet, gecmis_oran, gecmis_getiri, karne_ozet, guven_puani = (
             0, 50.0, 0.0, "Aday Doğrulamada", 50
@@ -3032,8 +3067,8 @@ def hisse_analiz_et(
         if en_yuksek_gun > 0 else 0.0
     )
     gunluk_zirve_bozuldu = bool(
-        (vade == "Günlük Al-Sat" and (zirveden_gevseme_yuzde > 1.35 or kapanis_konum_clv < 0.55))
-        or (vade != "Günlük Al-Sat" and zirveden_gevseme_yuzde > 2.00 and getiri >= 3.0)
+        (vade == "Günlük Al-Sat" and (zirveden_gevseme_yuzde > 2.20 or kapanis_konum_clv < 0.45))
+        or (vade != "Günlük Al-Sat" and zirveden_gevseme_yuzde > 2.60 and getiri >= 3.0)
     )
 
     eski_zirve_60 = float(df["High"].iloc[-61:-1].max()) if len(df) >= 61 else fib_tepe
