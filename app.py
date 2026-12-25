@@ -3652,7 +3652,7 @@ def hisse_analiz_et(
             f"acele etme. Hacim artışıyla birlikte {al_alt}-{al_ust} ₺ "
             f"bölgesini takip et.{temel_cumle}"
         )
-# ==================== PARÇA 15 / 26 (KISIM 2B2 - v25.7 FIX - DESTEK TUTUNMA & UYGUN DEĞİL AYRIMI) ====================
+# ==================== PARÇA 15 / 26 (KISIM 2B2 - v22.2 FIX - DESTEK TUTUNMA & UYGUN DEĞİL AYRIMI) ====================
     elif st_son_yon == 1 and kapanis > ema21 and cmf_son > 0:
         karar = "🟡 TREND POZİTİF — TUT / BEKLE"
         ozet = (
