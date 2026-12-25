@@ -204,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.8 - TAM URL & HIZLI ÖNBELLEK) ====================
+# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.6 FIX - TAM URL & HIZLI ÖNBELLEK) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -318,8 +318,7 @@ def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
 
 def _google_finance_canli_cek(temiz_kod, headers):
     try:
-        gf_ana = "https://www." + "https://google.com"
-        gf_url = f"{gf_ana}{temiz_kod}:IST"
+        gf_url = f"https://google.com{temiz_kod}:IST"
         r = requests.get(gf_url, headers=headers, timeout=2.5)
         if r.status_code == 200:
             html = r.text
@@ -335,8 +334,7 @@ def _google_finance_canli_cek(temiz_kod, headers):
 
 def _mynet_anlik_fiyat_cek(temiz_kod, headers):
     try:
-        mn_ana = "https://finans." + "https://mynet.com"
-        mn_url = f"{mn_ana}{temiz_kod.lower()}/"
+        mn_url = f"https://mynet.com{temiz_kod.lower()}/"
         r = requests.get(mn_url, headers=headers, timeout=2.5)
         if r.status_code == 200:
             html = r.text
@@ -3078,7 +3076,7 @@ def hisse_analiz_et(
     ):
         if rr_oran < min_rr_esik:
             return None, None
-# ==================== PARÇA 15 / 26 (KISIM 1A - v25.5 - ENDEKS KALKANI & ZİRVE KORUMA) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1A - v25.6 FIX - AKŞAM PRİM FRENİ & ZİRVE KORUMA) ====================
     if hizli_tarama and not ayarlar.get("sadece_yuksek_karne", False):
         gecmis_adet, gecmis_oran, gecmis_getiri, karne_ozet, guven_puani = (
             0, 50.0, 0.0, "Aday Doğrulamada", 50
@@ -3134,11 +3132,11 @@ def hisse_analiz_et(
         and obv_pozitif
         and (kapanis > ema9)
         and (kapanis >= acilis)
-        and (kapanis_konum_clv >= 0.78)
-        and (0.15 <= getiri <= 2.80)
-        and (getiri_5g <= 11.5)
+        and (kapanis_konum_clv >= 0.80)
+        and (0.15 <= getiri <= 2.20)
+        and (getiri_5g <= 10.5)
         and (44.0 <= rsi <= 64.0)
-        and (zirveden_gevseme_yuzde <= 0.85)
+        and (zirveden_gevseme_yuzde <= 0.65)
         and (
             (bugun_sikisma and sqz_mom_son > 0)
             or ("Pozitif Uyumsuzluk" in uyumsuzluk_durum)
@@ -3171,19 +3169,26 @@ def hisse_analiz_et(
         (not hizli_tarama) and gecmis_adet >= 4 and (gecmis_oran < 42.0 or guven_puani < 30)
     )
 
-    gunluk_erken_esik = 4.50 if momentum_avcisi else min(maks_gunluk_esik, 3.50)
+    simdi_saat_tr = datetime.now(pytz.timezone("Europe/Istanbul"))
+    aksam_kapanis_saati = (simdi_saat_tr.hour > 17) or (simdi_saat_tr.hour == 17 and simdi_saat_tr.minute >= 30) or (simdi_saat_tr.hour < 10)
+    if momentum_avcisi:
+        gunluk_erken_esik = 4.50
+    elif aksam_kapanis_saati:
+        gunluk_erken_esik = min(maks_gunluk_esik, 2.20)
+    else:
+        gunluk_erken_esik = min(maks_gunluk_esik, 3.20)
 
     gunluk_ilk_yukselis = bool(
         (vade == "Günlük Al-Sat")
         and (0.30 <= getiri <= gunluk_erken_esik)
-        and (getiri_5g <= 12.0)
+        and (getiri_5g <= 11.0)
         and (kapanis >= acilis)
         and (kapanis > ema5)
         and (kapanis > ema9)
         and (kapanis > aktif_vwap * 0.998)
         and obv_pozitif
         and (cmf_son >= 0.040)
-        and (45 <= rsi <= 67)
+        and (45 <= rsi <= 66)
         and (hacim_x >= 1.10)
         and (kapanis_konum_clv >= 0.76)
         and not gap_veya_tavan_riski
@@ -6891,13 +6896,13 @@ with sekme5:
                     bos_gecmis.to_csv(gecmis_dosyasi, index=False)
                     st.session_state.gecmis_df = bos_gecmis
                     st.rerun()
-# ==================== PARÇA 26 / 26 (KISIM 2B - YARIN AÇILIŞ TARAMA MOTORU v16.2 - ÇİFT KAP CEZASI TEMİZLENDİ) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2B - YARIN AÇILIŞ TARAMA MOTORU v25.6 FIX) ====================
 with sekme2:
     st.subheader("🌅 Yarın Pozitif Açılış Adayları & Başarı Takibi")
-    st.caption(
-        "Mevcut günlük al-sat ve erken tiyo motorundan tamamen bağımsız çalışır. "
-        "Son 5 günde aşırı primlenmiş yorgun tahtaları ve kapanışta zirvesinden "
-        "gevşeyen hisseleri eleyerek ertesi sabah pozitif açılış potansiyeli yüksek adayları seçer."
+    st.warning(
+        "⚠️ **Önemli Strateji Kuralı:** Bu listedeki hisseler **17:45 - 18:05 kapanış seansında** "
+        "alınıp ertesi sabah **10:00 - 10:30 açılış boşluğunda (gap)** satılmak üzere hesaplanır. "
+        "**Ertesi sabah 10:00'dan sonra yüksek açılan fiyattan kesinlikle yeni alım yapmayın!**"
     )
 
     yarin_kayit_dosyasi = "yarin_acilis_kayit.csv"
@@ -6925,16 +6930,16 @@ with sekme2:
             "Min. İşlem Hacmi (Milyon TL)",
             min_value=0.0,
             max_value=500.0,
-            value=25.0,
+            value=30.0,
             step=5.0,
             key="yarin_acilis_min_tl"
         )
     with yc3:
         yarin_aday_limit = st.slider(
             "Gösterilecek Aday Sayısı",
-            min_value=10,
+            min_value=8,
             max_value=15,
-            value=12,
+            value=10,
             step=1,
             key="yarin_acilis_limit"
         )
@@ -6984,28 +6989,28 @@ with sekme2:
             if kapanis <= 0 or onceki_kap <= 0:
                 return None
 
-            # 1. Günlük & 5 Günlük Aşırı Prim (Yorgunluk) Freni
+            # 1. Aşırı Primlenmiş Hisseleri Ele (Maks. %3.40 günlük, %11.0 5 günlük)
             gunluk_getiri = ((kapanis - onceki_kap) / onceki_kap) * 100.0
-            if gunluk_getiri < 0.35 or gunluk_getiri > 4.50:
+            if gunluk_getiri < 0.40 or gunluk_getiri > 3.40:
                 return None
 
             bes_gun_once = float(df_c["Close"].iat[-6]) if len(df_c) >= 6 else onceki_kap
             getiri_5g = ((kapanis - bes_gun_once) / bes_gun_once) * 100.0 if bes_gun_once > 0 else gunluk_getiri
-            if getiri_5g > 14.0:
+            if getiri_5g > 11.0:
                 return None
 
-            # 2. Dengeli Kapanış Konumu (CLV >= 0.68) ve Zirve Yakınlığı (<= %1.80)
+            # 2. Tam Zirveye Yakın Kapanış Şartı (CLV >= 0.78 ve Zirveye uzaklık <= %1.10)
             gun_aralik = max(yuksek - dusuk, 1e-9)
             clv_oran = (kapanis - dusuk) / gun_aralik if (yuksek - dusuk) > 0 else 0.50
             zirve_uzaklik = ((yuksek - kapanis) / yuksek) * 100.0 if yuksek > 0 else 99.0
-            if clv_oran < 0.68 or zirve_uzaklik > 1.80:
+            if clv_oran < 0.78 or zirve_uzaklik > 1.10:
                 return None
 
             ort_vol20 = float(df_c["Volume"].iloc[:-1].tail(20).mean())
             if ort_vol20 <= 0:
                 return None
             hacim_kat = seans_hacim_carpani_hesapla(bugun_vol, ort_vol20)
-            if hacim_kat < 1.00:
+            if hacim_kat < 1.10:
                 return None
 
             islem_hacmi_tl = kapanis * max(bugun_vol, ort_vol20)
@@ -7018,30 +7023,26 @@ with sekme2:
             if kapanis <= ema9 or kapanis <= ema21 or kapanis < sma50 * 0.99:
                 return None
 
-            # 3. Yüksek RSI Kesicisi (RSI > 70 olan şişmiş tahtaları ele)
             rsi_val = float(hesapla_rsi(df_c["Close"], 14).iat[-1])
-            if np.isnan(rsi_val) or rsi_val < 45.0 or rsi_val > 70.0:
+            if np.isnan(rsi_val) or rsi_val < 46.0 or rsi_val > 67.0:
                 return None
 
             cmf_val = float(hesapla_cmf(df_c["High"], df_c["Low"], df_c["Close"], df_c["Volume"], 20).iat[-1])
-            if np.isnan(cmf_val) or cmf_val < 0.015:
+            if np.isnan(cmf_val) or cmf_val < 0.025:
                 return None
 
             sikisma_s, sqz_mom_s = hesapla_squeeze_pro(df_c["High"], df_c["Low"], df_c["Close"], 20)
             son_sikisma = bool(sikisma_s.tail(3).any()) and float(sqz_mom_s.iat[-1]) > 0
 
-            puan = 32
+            puan = 34
             sebepler = []
 
-            if 0.80 <= gunluk_getiri <= 3.50:
-                puan += 15
-                sebepler.append(f"Sağlıklı ivme (%{gunluk_getiri:+.2f}, 5G: %{getiri_5g:+.1f})")
-            elif gunluk_getiri > 3.50:
-                puan += 6
-                sebepler.append(f"Güçlü ivme (%{gunluk_getiri:+.2f})")
+            if 0.80 <= gunluk_getiri <= 2.60:
+                puan += 16
+                sebepler.append(f"Erken ve dengeli ivme (%{gunluk_getiri:+.2f}, 5G: %{getiri_5g:+.1f})")
             else:
                 puan += 8
-                sebepler.append(f"Erken başlangıç (%{gunluk_getiri:+.2f})")
+                sebepler.append(f"Pozitif ivme (%{gunluk_getiri:+.2f})")
 
             if kod in BIST100_DERINLIKLI and islem_hacmi_tl >= 100_000_000:
                 puan += 14
@@ -7054,15 +7055,12 @@ with sekme2:
                 puan += 10
                 sebepler.append("Çok günlü yükseliş trendi sıralı")
 
-            if zirve_uzaklik <= 0.50:
-                puan += 14
+            if zirve_uzaklik <= 0.45:
+                puan += 15
                 sebepler.append(f"Tam zirvede kapanış (%{zirve_uzaklik:.2f} fark)")
-            elif zirve_uzaklik <= 1.10:
-                puan += 10
-                sebepler.append(f"Alıcılı kapanış (zirveye %{zirve_uzaklik:.2f})")
             else:
-                puan += 5
-                sebepler.append(f"Güçlü kapanış (zirveye %{zirve_uzaklik:.2f})")
+                puan += 9
+                sebepler.append(f"Alıcılı kapanış (zirveye %{zirve_uzaklik:.2f})")
 
             if hacim_kat >= 1.8:
                 puan += 12
@@ -7082,15 +7080,11 @@ with sekme2:
                 puan += 8
                 sebepler.append("Yatay sıkışma yukarı kırılıyor")
 
-            if rsi_val > 66.0:
-                puan -= 6
-                sebepler.append(f"RSI sınırda ({rsi_val:.1f})")
-
             nihai_puan = int(np.clip(puan, 0, 100))
-            if nihai_puan < 54:
+            if nihai_puan < 58:
                 return None
 
-            olasilik = round(min(84.0, max(55.0, 46.0 + (nihai_puan * 0.37))), 1)
+            olasilik = round(min(84.0, max(56.0, 46.0 + (nihai_puan * 0.37))), 1)
             return {
                 "Hisse": kod,
                 "Kapanış (₺)": round(kapanis, 2),
