@@ -1,4 +1,4 @@
-# ==================== PARÇA 1 / 26 (GÜNCEL v20.8 - TAM IMPORT & PC EKRAN KORUMALI) ====================
+# ==================== PARÇA 1 / 26 (GÜNCEL v25.8 - BİRLEŞİK TAM IMPORT & PC EKRAN KORUMALI) ====================
 import streamlit as st
 import borsapy as bp
 import yfinance as yf
@@ -7,6 +7,7 @@ import numpy as np
 import requests
 from bs4 import BeautifulSoup
 from concurrent.futures import ThreadPoolExecutor
+from threading import BoundedSemaphore
 from datetime import datetime
 import pytz
 import time
@@ -25,10 +26,10 @@ except Exception:
 warnings.filterwarnings("ignore")
 
 st.set_page_config(
-    page_title="Ünalın BIST Robotu Pro v25.7",
+    page_title="Ünalın BIST Robotu Pro v25.8",
     layout="wide"
 )
-st.title("📈 Ünalın BIST Robotu Pro v25.7")
+st.title("📈 Ünalın BIST Robotu Pro v25.8")
 st.markdown("""
 <style>
 html, body, [class*="css"], [data-testid="stAppViewContainer"], [data-testid="stMetricValue"] {
@@ -204,13 +205,22 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.6 FIX - TAM URL & HIZLI ÖNBELLEK) ====================
+# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.8 - KİLİT KORUMALI & TAM URL) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
+_GLOBAL_ZAMAN_ASIMI_KONTENJAN = BoundedSemaphore(4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
-    islem = _GLOBAL_ZAMAN_ASIMI_HAVUZU.submit(fn)
+    if not _GLOBAL_ZAMAN_ASIMI_KONTENJAN.acquire(blocking=False):
+        return varsayilan
     try:
-        return islem.result(timeout=sure)
+        islem = _GLOBAL_ZAMAN_ASIMI_HAVUZU.submit(fn)
+    except Exception:
+        _GLOBAL_ZAMAN_ASIMI_KONTENJAN.release()
+        return varsayilan
+
+    islem.add_done_callback(lambda _f: _GLOBAL_ZAMAN_ASIMI_KONTENJAN.release())
+    try:
+        return islem.result(timeout=max(float(sure), 0.1))
     except Exception:
         islem.cancel()
         return varsayilan
@@ -2059,7 +2069,7 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
         "Hacim Oranı": round(hacim_orani, 2) if hacim_orani is not None else None
     })
     return sonuc
-# ==================== PARÇA 10 / 26 (KISIM A - v25.7 - GERÇEK ÖNCEKİ KAPANIŞ KORUMALI) ====================
+# ==================== PARÇA 10 / 26 (KISIM A - v25.8 - İSTANBUL SAAT DİLİMİ & ÖNCEKİ KAPANIŞ KORUMALI) ====================
 def hisse_analiz_et(
     sembol,
     df,
@@ -2140,7 +2150,10 @@ def hisse_analiz_et(
                 son_tarih = (
                     son_tarih.tz_convert("Europe/Istanbul").tz_localize(None)
                 )
-            gun_farki = (datetime.now() - son_tarih).total_seconds() / 86400.0
+            simdi_istanbul_naif = datetime.now(
+                pytz.timezone("Europe/Istanbul")
+            ).replace(tzinfo=None)
+            gun_farki = (simdi_istanbul_naif - son_tarih).total_seconds() / 86400.0
             if gun_farki > 12 and not tekil_mod:
                 return None, None
             if gun_farki < -1:
@@ -2152,7 +2165,6 @@ def hisse_analiz_et(
     resmi_onceki = None
     canli_hacim = 0.0
 
-    # 1. Öncelik: Tekil ve doğrulama modlarında en güncel Türk kaynakları (Bigpara / Google Finance / Mynet)
     if tekil_mod:
         tr_son, tr_onc, tr_vol = turk_kaynak_fiyat_getir(temiz, api_url)
         if tr_son and tr_son > 0:
@@ -2162,7 +2174,6 @@ def hisse_analiz_et(
         if tr_vol and tr_vol > 0:
             canli_hacim = float(tr_vol)
 
-    # 2. Öncelik: TradingView canlı tablosu (Eksik kalan veri varsa tamamlar)
     if isinstance(tv, dict) and tv:
         if canli_fiyat is None and tv.get("son_fiyat") and float(tv["son_fiyat"]) > 0:
             canli_fiyat = float(tv["son_fiyat"])
@@ -2177,7 +2188,7 @@ def hisse_analiz_et(
             canli_fiyat = manuel_fiyat
     except (TypeError, ValueError):
         manuel_fiyat = 0.0
-# ==================== PARÇA 10 / 26 (KISIM B - v25.7 - GERÇEK ÖNCEKİ KAPANIŞ KORUMALI) ====================
+# ==================== PARÇA 10 / 26 (KISIM B - v25.8 - GERÇEKÇİ MUM & HACİM KORUMALI) ====================
     tz_ist = pytz.timezone("Europe/Istanbul")
     bugun_tarih_str = datetime.now(tz_ist).strftime("%Y-%m-%d")
     son_bar_tarih_str = pd.Timestamp(df.index.max()).strftime("%Y-%m-%d")
@@ -2198,9 +2209,10 @@ def hisse_analiz_et(
                 yeni_idx = yeni_idx.tz_localize(df.index.tz)
             yeni_satir = df.iloc[[-1]].copy()
             yeni_satir.index = [yeni_idx]
-            yeni_satir["Open"] = canli_fiyat
-            yeni_satir["High"] = canli_fiyat
-            yeni_satir["Low"] = canli_fiyat
+            onceki_resmi_kapanis = float(df["Close"].iat[-1])
+            yeni_satir["Open"] = onceki_resmi_kapanis
+            yeni_satir["High"] = max(onceki_resmi_kapanis, canli_fiyat)
+            yeni_satir["Low"] = min(onceki_resmi_kapanis, canli_fiyat)
             yeni_satir["Close"] = canli_fiyat
             yeni_satir["Volume"] = canli_hacim if canli_hacim > 0 else 0.0
             df = pd.concat([df, yeni_satir])
@@ -2220,9 +2232,8 @@ def hisse_analiz_et(
 
     if canli_hacim > 0:
         son_idx = df.index.max()
-        mevcut_son_vol = float(df.loc[son_idx, "Volume"])
-        if canli_hacim > mevcut_son_vol * 0.5:
-            df.loc[son_idx, "Volume"] = max(mevcut_son_vol, canli_hacim)
+        if pd.Timestamp(son_idx).strftime("%Y-%m-%d") == bugun_tarih_str:
+            df.loc[son_idx, "Volume"] = canli_hacim
 
     kapanis = float(df.get("Close").iat[-1])
     acilis = float(df.get("Open").iat[-1])
@@ -2312,7 +2323,7 @@ def hisse_analiz_et(
             if getiri < -2.0 or getiri > maks_gunluk_esik:
                 return None, None
         elif vade == "Günlük Al-Sat" and not ayarlar.get("sadece_patlama", False) and not herhangi_sikisma_on:
-            if gap_veya_tavan_riski or erken_prim_astimi or getiri < -0.35:
+            if gap_veya_tavan_riski or erken_prim_astimi or getiri < -0.45:
                 return None, None
             if getiri_5g > 12.0:
                 return None, None
@@ -3210,7 +3221,7 @@ def hisse_analiz_et(
         and not gunluk_ayrisma_yetersiz
         and not boga_tuzagi_riski
     )
-# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v19.8 - EKSİK DEĞİŞKENLER EKLENDİ) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v25.8 - 3 VADE ÖZEL KURAL MOTORU) ====================
     st_son_deger = float(df["ST"].iat[-1])
     if vade == "Günlük Al-Sat":
         hizli_ort = max(ema5, ema9)
@@ -3346,12 +3357,43 @@ def hisse_analiz_et(
         and rsi < 46
         and ("Pozitif Uyumsuzluk" in uyumsuzluk_durum or cmf_son > 0.01)
     )
+
     gunluk_trend_uygun = bool(
-        (kapanis > ema9)
+        (vade == "Günlük Al-Sat")
+        and (kapanis > ema9)
         and (kapanis > ema21)
         and (kapanis > aktif_vwap)
         and (st_son_yon == 1 or psar_pozitif)
     )
+
+    orta_vade_trend_uygun = bool(
+        (vade == "Orta Vade")
+        and (kapanis > ema21)
+        and (kapanis > sma50)
+        and (ema21 >= sma50 * 0.995)
+        and (st_son_yon == 1)
+        and (adx_son >= 18.0)
+        and (cmf_son >= 0.015)
+        and (40.0 <= rsi <= 70.0)
+        and (haftalik_onay or haftalik_st_pozitif)
+    )
+
+    uzun_temel_saglam = bool(
+        (fk is None or (0 < fk <= 24.0))
+        and (roe is None or roe >= 12.0)
+        and (borc_ozsermaye is None or borc_ozsermaye <= 190.0)
+    )
+    uzun_vade_trend_uygun = bool(
+        (vade == "Uzun Vade")
+        and (not np.isnan(sma200) and kapanis > sma200)
+        and (kapanis > sma50)
+        and (kapanis > ichi_ust)
+        and (st_son_yon == 1)
+        and (cmf_son >= 0.0)
+        and (38.0 <= haftalik_rsi <= 70.0)
+        and uzun_temel_saglam
+    )
+
     hacim_onayli = bool(hacim_x >= float(ayarlar.get("min_hacim", 0.85)))
 # ==================== PARÇA 15 / 26 (KISIM 2A - 1. PARÇA - v25.7 FIX) ====================
     sikisma_modu_aktif = bool(
@@ -3558,7 +3600,7 @@ def hisse_analiz_et(
                 f"erken yükseliş başlattı, alım bölgesinden alınabilir. "
                 f"{para_cumle}{temel_cumle}"
             )
-# ==================== PARÇA 15 / 26 (KISIM 2B1 - GÜNCEL v19.9 - CMF & RSI KORUMALI PATLAMA) ====================
+# ==================== PARÇA 15 / 26 (KISIM 2B1 - GÜNCEL v25.8 - VADE BAZLI ALIM KARARLARI) ====================
     elif patlama_var:
         if getiri < 0 or cmf_son < 0 or kapanis < aktif_vwap:
             karar = f"🛑 AŞAĞI PATLAMA ({hacim_x:.1f}x) — SATILABİLİR"
@@ -3642,6 +3684,19 @@ def hisse_analiz_et(
             f"aşamada. {kontrol_esik_fiyat} ₺ üzerinde kapanış olursa tekrar "
             f"kontrol et.{temel_cumle}"
         )
+    elif uzun_vade_trend_uygun and al_onay >= 5:
+        karar = f"🟢 UZUN VADE BÜYÜME TRENDİ ({hacim_x:.1f}x) — ALINABİLİR"
+        ozet = (
+            f"Fiyat 200 günlük ana ortalama ve Ichimoku bulutu üzerinde, "
+            f"haftalık görünüm ve şirket temeli uzun vadeli birikime uygun. "
+            f"{para_cumle}{temel_cumle}"
+        )
+    elif orta_vade_trend_uygun and hacim_onayli and al_onay >= 5:
+        karar = f"🟢 ORTA VADE TREND ONAYLI ({hacim_x:.1f}x) — ALINABİLİR"
+        ozet = (
+            f"EMA21 ve SMA50 üzerinde güçlü trend (ADX: {adx_son:.1f}) ve haftalık "
+            f"uyum sağlandı, orta vadeli kademeli alıma uygun. {para_cumle}{temel_cumle}"
+        )
     elif gunluk_trend_uygun and hacim_onayli and al_onay >= 5 and (
         not tekil_mod or gun_ici_onay
     ):
@@ -3658,7 +3713,7 @@ def hisse_analiz_et(
                 f"{hacim_x:.1f}x), alım bölgesinden alınabilir. {para_cumle}"
                 f"{temel_cumle}"
             )
-    elif gunluk_trend_uygun and al_onay >= 5 and (
+    elif (gunluk_trend_uygun or orta_vade_trend_uygun) and al_onay >= 5 and (
         not tekil_mod or gun_ici_onay
     ):
         karar = f"🟡 HACİM DÜŞÜK ({hacim_x:.1f}x) — BEKLE"
@@ -5072,7 +5127,7 @@ with sekme1:
         toplam_sermaye=toplam_sermaye_input,
         risk_yuzde=risk_yuzde_input
     )
-# ==================== PARÇA 21 / 26 (KISIM A1 - v25.6 - 1GB RAM & PAKET OPTİMİZASYONU) ====================
+# ==================== PARÇA 21 / 26 (KISIM A1 - v25.8 - KISMİ BORSAPY YEDEK & RÖNTGEN SIRALAMA) ====================
     @st.cache_data(ttl=300, max_entries=2, show_spinner=False)
     def _piyasa_verisi_cek_önbellekli(hisse_listesi_tuple, periyot):
         sonuc_sozluk = {}
@@ -5111,9 +5166,13 @@ with sekme1:
             except Exception:
                 pass
 
-        # 2. Aşama: Yahoo Finance yanıt vermezse 4 iş parçacığıyla güvenli borsapy yedeği
+        # 2. Aşama: Kısmi veya toplu eksik verileri 4 iş parçacığıyla güvenli borsapy ile tamamla
         eksik_semboller = [s for s in liste if s not in sonuc_sozluk]
-        if len(sonuc_sozluk) < max(5, len(liste) // 3) and eksik_semboller:
+        yedek_esik = max(12, int(len(liste) * 0.50))
+        if eksik_semboller and (
+            len(sonuc_sozluk) < max(5, len(liste) // 3)
+            or len(eksik_semboller) <= yedek_esik
+        ):
             def _bp_tekil_yedek(sembol_ad):
                 kod_bp = sembol_ad.replace(".IS", "").strip().upper()
                 try:
@@ -5140,21 +5199,29 @@ with sekme1:
         return sonuc_sozluk
 
     def _sinyal_oncelik_puani(sinyal_metin):
-        metin = str(sinyal_metin or "")
-        if "SATILABİLİR" in metin or "AŞAĞI KIRILIM" in metin or "UYGUN DEĞİL" in metin:
+        metin = str(sinyal_metin or "").upper()
+        if (
+            "SATILABİLİR" in metin
+            or "AŞAĞI KIRILIM" in metin
+            or "UYGUN DEĞİL" in metin
+            or "DÜŞÜŞ RİSKİ" in metin
+            or "AŞAĞI PATLAMA" in metin
+            or "DESTEK KAYBI" in metin
+            or "SERT DÜŞÜŞ" in metin
+        ):
             return 1.0
+        if "TEMKİNLİ" in metin:
+            return 3.8
         if "ALINABİLİR" in metin or "DİREKT AL" in metin or "GÜÇLÜ AL" in metin:
             return 5.0
         if "SIKIŞTI" in metin:
             if "YÖNÜ NET DEĞİL" in metin:
-                return 2.2
+                return 2.4
             if "YUKARI PATLAMA BEKLİYOR" in metin:
                 return 4.6
-            return 3.6
-        if "TEMKİNLİ" in metin:
-            return 3.5
+            return 3.4
         if "DİRENCE" in metin or "BEKLE" in metin or "TUT" in metin:
-            return 3.0
+            return 2.8
         return 2.0
 
     def _erken_asama_adayi_mi(satir):
@@ -5162,13 +5229,21 @@ with sekme1:
         uyum = str(satir.get("Uyumsuzluk", ""))
         mum = str(satir.get("Mum Formasyonu", ""))
         sinyal = str(satir.get("Karar / Sinyal", ""))
+        ozet = str(satir.get("Robot Özeti", ""))
+        olumsuz = (
+            "SATILABİLİR", "AŞAĞI KIRILIM", "AŞAĞI YÖNLÜ",
+            "ANA TREND AŞAĞI", "DESTEK KAYBI", "UYGUN DEĞİL",
+            "DÜŞÜŞ RİSKİ", "ÇOK HIZLI YÜKSELDİ", "HACİM ZAYIF"
+        )
+        if any(etiket in sinyal.upper() or etiket in ozet.upper() for etiket in olumsuz):
+            return False
         return (
-            ("PATLAMA" in sp)
-            or ("SIKIŞTI" in sp)
+            ("PATLAMA" in sp and "AŞAĞI" not in sp)
+            or ("SIKIŞTI" in sp and "YÖNÜ NET DEĞİL" not in sp)
             or ("POZİTİF SIKIŞMA" in sp)
             or ("Pozitif Uyumsuzluk" in uyum)
+            or ("Sessiz Mal Toplama" in ozet)
             or (mum != "Standart")
-            or ("AŞAĞI KIRILIM" in sinyal)
         )
 
     def _tv_hizli_on_filtrele(hisse_listesi, tv_map):
