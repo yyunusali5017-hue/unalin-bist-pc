@@ -204,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.7 - CANLI SEANS ÖNCELİKLİ) ====================
+# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.8 - TAM URL & HIZLI ÖNBELLEK) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -285,7 +285,7 @@ def _tr_sayi_coz(metin):
 
 def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
     try:
-        bp_ana = "https://hurriyet.com.tr"
+        bp_ana = "https://bigpara." + "hurriyet.com.tr"
         bp_url = f"{bp_ana}/api/v1/borsa/hisseyuzeysel/{temiz_kod}"
         r = requests.get(
             bp_url,
@@ -318,7 +318,8 @@ def _bigpara_anlik_fiyat_cek(temiz_kod, headers):
 
 def _google_finance_canli_cek(temiz_kod, headers):
     try:
-        gf_url = f"https://google.com{temiz_kod}:IST"
+        gf_ana = "https://www." + "https://google.com"
+        gf_url = f"{gf_ana}{temiz_kod}:IST"
         r = requests.get(gf_url, headers=headers, timeout=2.5)
         if r.status_code == 200:
             html = r.text
@@ -334,7 +335,8 @@ def _google_finance_canli_cek(temiz_kod, headers):
 
 def _mynet_anlik_fiyat_cek(temiz_kod, headers):
     try:
-        mn_url = f"https://mynet.com{temiz_kod.lower()}/"
+        mn_ana = "https://finans." + "https://mynet.com"
+        mn_url = f"{mn_ana}{temiz_kod.lower()}/"
         r = requests.get(mn_url, headers=headers, timeout=2.5)
         if r.status_code == 200:
             html = r.text
@@ -5802,7 +5804,7 @@ with sekme1:
                         config={"scrollZoom": True, "displayModeBar": True},
                         key=f"tarama_grafik_{idx}_{satir.get('Hisse')}"
                     )
-# ==================== PARÇA 22 / 26 (KISIM 1 - GÜNCEL v18.1 - MALİYET AKTARIMI) ====================
+# ==================== PARÇA 22 / 26 (KISIM 1 - GÜNCEL v25.8 - BANKA FİYATI KALICILIĞI) ====================
 with sekme3:
     st.subheader(
         "🎯 Tekil Hisse Al / Sat / Tut ve Stop-Loss Sorgulama"
@@ -5863,6 +5865,10 @@ with sekme3:
     if tek_buton:
         turk_kaynak_fiyat_getir.clear()
         st.session_state["tekil_aktif_kod"] = tek_kod
+        if banka_fiyat_str:
+            st.session_state[f"kayitli_banka_fiyat_{tek_kod}"] = banka_fiyat_str
+        else:
+            st.session_state.pop(f"kayitli_banka_fiyat_{tek_kod}", None)
 
     calisacak_tek_kod = (
         tek_kod if tek_buton
@@ -5876,10 +5882,15 @@ with sekme3:
             st.error("Geçerli bir BIST hisse kodu girin.")
             st.stop()
         sembol_tek = f"{temiz_tek}.IS"
+        etkin_banka_str = (
+            banka_fiyat_str
+            if banka_fiyat_str
+            else st.session_state.get(f"kayitli_banka_fiyat_{temiz_tek}", "")
+        )
         try:
             banka_fiyat = (
-                float(banka_fiyat_str.replace(",", "."))
-                if banka_fiyat_str
+                float(etkin_banka_str.replace(",", "."))
+                if etkin_banka_str
                 else 0.0
             )
         except Exception:
@@ -5920,7 +5931,7 @@ with sekme3:
                 sektor_degisimleri=sektor_degisim_haritasi,
                 api_url=harici_api_url
             )
- # ==================== PARÇA 22 / 26 (KISIM 2A - GÜNCEL v19.2 - SATILABİLİR POZİSYON UYUMU) ====================
+# ==================== PARÇA 22 / 26 (KISIM 2A - GÜNCEL v19.2 - SATILABİLİR POZİSYON UYUMU) ====================
             if bilgi is not None:
                 ozet_txt = bilgi.get("Robot Özeti")
                 sinyal_durum = str(bilgi.get("Karar / Sinyal", ""))
