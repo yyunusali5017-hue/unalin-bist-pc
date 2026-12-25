@@ -204,7 +204,7 @@ def portfoye_hizli_ekle(kod, fiyat, onerilen_lot, hedef1, stop_loss):
     st.session_state.portfoy_df = mevcut_df
     st.session_state.editor_sayac = st.session_state.get("editor_sayac", 0) + 1
     return mesaj 
-# ==================== PARÇA 2 / 26 (GÜNCEL v22.4 - CANLI SEANS ÖNCELİKLİ & TAM URL) ====================
+# ==================== PARÇA 2 / 26 (KISIM A - GÜNCEL v25.7 - CANLI SEANS ÖNCELİKLİ) ====================
 _GLOBAL_ZAMAN_ASIMI_HAVUZU = ThreadPoolExecutor(max_workers=4)
 
 def _zaman_asimli_calistir(fn, sure=4.0, varsayilan=None):
@@ -347,7 +347,7 @@ def _mynet_anlik_fiyat_cek(temiz_kod, headers):
     except Exception:
         pass
     return None, None
-
+# ==================== PARÇA 2 / 26 (KISIM B - GÜNCEL v25.7 - SEANS İÇİ EN TAZE BAR) ====================
 def _tradingview_tekil_fiyat_cek(temiz_kod):
     try:
         tv_map = _tradingview_bist_temel_cek()
@@ -373,6 +373,24 @@ def _borsapy_fast_info_cek(temiz_kod):
                 return son, onc, vol
         return None, None, None
     return _zaman_asimli_calistir(_sorgu, sure=2.0, varsayilan=(None, None, None))
+
+def _bp_seans_en_taze_fiyat_cek(temiz_kod):
+    tz_tr = pytz.timezone("Europe/Istanbul")
+    simdi_tr = datetime.now(tz_tr)
+    if simdi_tr.weekday() >= 5 or not (10 <= simdi_tr.hour <= 18):
+        return None
+
+    def _sorgu_15m():
+        d15 = bp.Ticker(temiz_kod).history(period="2d", interval="15m")
+        if d15 is not None and not d15.empty:
+            d15.columns = [str(c).title() for c in d15.columns]
+            if "Close" in d15.columns:
+                son_b = _tr_sayi_coz(d15["Close"].dropna().iat[-1])
+                if son_b:
+                    return son_b
+        return None
+
+    return _zaman_asimli_calistir(_sorgu_15m, sure=2.0, varsayilan=None)
 
 @st.cache_data(ttl=5, max_entries=40, show_spinner=False)
 def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
@@ -409,6 +427,11 @@ def turk_kaynak_fiyat_getir(temiz_kod, api_url=""):
                             break
         except Exception:
             pass
+
+    if son_fiyat is None:
+        taze_son = _bp_seans_en_taze_fiyat_cek(temiz_kod)
+        if taze_son:
+            son_fiyat = taze_son
 
     if son_fiyat is None or onceki_fiyat is None or hacim_deger is None:
         bp_s, bp_o, bp_v = _bigpara_anlik_fiyat_cek(temiz_kod, headers)
