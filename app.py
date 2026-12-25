@@ -2036,7 +2036,7 @@ def kontrol_zekasi_degerlendir(df, analiz_bilgisi, vade="Orta Vade"):
         "Hacim Oranı": round(hacim_orani, 2) if hacim_orani is not None else None
     })
     return sonuc
-# ==================== PARÇA 10 / 26 (KISIM A - GÜNCEL v22.5 - ARACI KURUM FİYAT & % EŞİTLEME) ====================
+# ==================== PARÇA 10 / 26 (KISIM A - v25.7 - GERÇEK ÖNCEKİ KAPANIŞ KORUMALI) ====================
 def hisse_analiz_et(
     sembol,
     df,
@@ -2154,19 +2154,42 @@ def hisse_analiz_et(
             canli_fiyat = manuel_fiyat
     except (TypeError, ValueError):
         manuel_fiyat = 0.0
-# ==================== PARÇA 10 / 26 (KISIM B - v25.0 - ANALİST ÖN FİLTRE) ====================
+# ==================== PARÇA 10 / 26 (KISIM B - v25.7 - GERÇEK ÖNCEKİ KAPANIŞ KORUMALI) ====================
+    tz_ist = pytz.timezone("Europe/Istanbul")
+    bugun_tarih_str = datetime.now(tz_ist).strftime("%Y-%m-%d")
+    son_bar_tarih_str = pd.Timestamp(df.index.max()).strftime("%Y-%m-%d")
+
+    if resmi_onceki is None and len(df) >= 2 and son_bar_tarih_str < bugun_tarih_str:
+        resmi_onceki = float(df.get("Close").iat[-1])
+
     tablo_son = float(df.get("Close").iat[-1])
     kaynak_uyumsuzluk_riski = False
     if canli_fiyat is not None and tablo_son > 0:
         kaynak_fark_yuzde = abs(canli_fiyat - tablo_son) / tablo_son * 100.0
         if kaynak_fark_yuzde > 11.0:
             kaynak_uyumsuzluk_riski = True
-        son_idx = df.index.max()
-        df.loc[son_idx, "Close"] = canli_fiyat
-        if canli_fiyat > float(df.loc[son_idx, "High"]):
-            df.loc[son_idx, "High"] = canli_fiyat
-        if canli_fiyat < float(df.loc[son_idx, "Low"]):
-            df.loc[son_idx, "Low"] = canli_fiyat
+
+        if son_bar_tarih_str < bugun_tarih_str:
+            yeni_idx = pd.Timestamp(bugun_tarih_str)
+            if getattr(df.index, "tz", None) is not None:
+                yeni_idx = yeni_idx.tz_localize(df.index.tz)
+            yeni_satir = df.iloc[[-1]].copy()
+            yeni_satir.index = [yeni_idx]
+            yeni_satir["Open"] = canli_fiyat
+            yeni_satir["High"] = canli_fiyat
+            yeni_satir["Low"] = canli_fiyat
+            yeni_satir["Close"] = canli_fiyat
+            yeni_satir["Volume"] = canli_hacim if canli_hacim > 0 else 0.0
+            df = pd.concat([df, yeni_satir])
+            if resmi_onceki is None:
+                resmi_onceki = tablo_son
+        else:
+            son_idx = df.index.max()
+            df.loc[son_idx, "Close"] = canli_fiyat
+            if canli_fiyat > float(df.loc[son_idx, "High"]):
+                df.loc[son_idx, "High"] = canli_fiyat
+            if canli_fiyat < float(df.loc[son_idx, "Low"]):
+                df.loc[son_idx, "Low"] = canli_fiyat
 
     if resmi_onceki is not None and resmi_onceki > 0 and len(df) >= 2:
         onceki_idx = df.index[-2]
