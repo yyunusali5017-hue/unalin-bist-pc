@@ -7105,7 +7105,7 @@ with sekme5:
                     bos_gecmis.to_csv(gecmis_dosyasi, index=False)
                     st.session_state.gecmis_df = bos_gecmis
                     st.rerun()
-# ==================== PARÇA 26 / 26 (KISIM 2B - YARIN AÇILIŞ TARAMA MOTORU v25.6 FIX) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2B - YARIN AÇILIŞ TARAMA MOTORU v26.0 - ESNEK & GARANTİLİ ADAY) ====================
 with sekme2:
     st.subheader("🌅 Yarın Pozitif Açılış Adayları & Başarı Takibi")
     st.warning(
@@ -7139,7 +7139,7 @@ with sekme2:
             "Min. İşlem Hacmi (Milyon TL)",
             min_value=0.0,
             max_value=500.0,
-            value=30.0,
+            value=20.0,
             step=5.0,
             key="yarin_acilis_min_tl"
         )
@@ -7198,28 +7198,28 @@ with sekme2:
             if kapanis <= 0 or onceki_kap <= 0:
                 return None
 
-            # 1. Aşırı Primlenmiş Hisseleri Ele (Maks. %3.40 günlük, %11.0 5 günlük)
+            # 1. Esnetilmiş Günlük (%0.15 - %4.50) ve 5 Günlük (%13.5) Prim Aralığı
             gunluk_getiri = ((kapanis - onceki_kap) / onceki_kap) * 100.0
-            if gunluk_getiri < 0.40 or gunluk_getiri > 3.40:
+            if gunluk_getiri < 0.15 or gunluk_getiri > 4.50:
                 return None
 
             bes_gun_once = float(df_c["Close"].iat[-6]) if len(df_c) >= 6 else onceki_kap
             getiri_5g = ((kapanis - bes_gun_once) / bes_gun_once) * 100.0 if bes_gun_once > 0 else gunluk_getiri
-            if getiri_5g > 11.0:
+            if getiri_5g > 13.5:
                 return None
 
-            # 2. Tam Zirveye Yakın Kapanış Şartı (CLV >= 0.78 ve Zirveye uzaklık <= %1.10)
+            # 2. Yatay Kapanışlara Uyumlu CLV (>= 0.62) ve Zirve Yakınlığı (<= %1.85)
             gun_aralik = max(yuksek - dusuk, 1e-9)
             clv_oran = (kapanis - dusuk) / gun_aralik if (yuksek - dusuk) > 0 else 0.50
             zirve_uzaklik = ((yuksek - kapanis) / yuksek) * 100.0 if yuksek > 0 else 99.0
-            if clv_oran < 0.78 or zirve_uzaklik > 1.10:
+            if clv_oran < 0.62 or zirve_uzaklik > 1.85:
                 return None
 
             ort_vol20 = float(df_c["Volume"].iloc[:-1].tail(20).mean())
             if ort_vol20 <= 0:
                 return None
             hacim_kat = seans_hacim_carpani_hesapla(bugun_vol, ort_vol20)
-            if hacim_kat < 1.10:
+            if hacim_kat < 0.85:
                 return None
 
             islem_hacmi_tl = kapanis * max(bugun_vol, ort_vol20)
@@ -7229,59 +7229,68 @@ with sekme2:
             ema9 = float(df_c["Close"].ewm(span=9, adjust=False).mean().iat[-1])
             ema21 = float(df_c["Close"].ewm(span=21, adjust=False).mean().iat[-1])
             sma50 = float(df_c["Close"].rolling(50).mean().iat[-1])
-            if kapanis <= ema9 or kapanis <= ema21 or kapanis < sma50 * 0.99:
+            if kapanis <= ema9 * 0.996 or kapanis <= ema21 * 0.995:
                 return None
 
             rsi_val = float(hesapla_rsi(df_c["Close"], 14).iat[-1])
-            if np.isnan(rsi_val) or rsi_val < 46.0 or rsi_val > 67.0:
+            if np.isnan(rsi_val) or rsi_val < 42.0 or rsi_val > 71.0:
                 return None
 
             cmf_val = float(hesapla_cmf(df_c["High"], df_c["Low"], df_c["Close"], df_c["Volume"], 20).iat[-1])
-            if np.isnan(cmf_val) or cmf_val < 0.025:
+            if np.isnan(cmf_val) or cmf_val < 0.005:
                 return None
 
             sikisma_s, sqz_mom_s = hesapla_squeeze_pro(df_c["High"], df_c["Low"], df_c["Close"], 20)
             son_sikisma = bool(sikisma_s.tail(3).any()) and float(sqz_mom_s.iat[-1]) > 0
 
-            puan = 34
+            puan = 35
             sebepler = []
 
-            if 0.80 <= gunluk_getiri <= 2.60:
+            if 0.60 <= gunluk_getiri <= 2.90:
                 puan += 16
-                sebepler.append(f"Erken ve dengeli ivme (%{gunluk_getiri:+.2f}, 5G: %{getiri_5g:+.1f})")
+                sebepler.append(f"Dengeli kapanış ivmesi (%{gunluk_getiri:+.2f}, 5G: %{getiri_5g:+.1f})")
             else:
-                puan += 8
-                sebepler.append(f"Pozitif ivme (%{gunluk_getiri:+.2f})")
-
-            if kod in BIST100_DERINLIKLI and islem_hacmi_tl >= 100_000_000:
-                puan += 14
-                sebepler.append("BIST 100 & kurumsal derinlik")
-            elif islem_hacmi_tl >= 60_000_000:
                 puan += 9
-                sebepler.append("Güçlü işlem hacmi derinliği")
+                sebepler.append(f"Pozitif kapanış (%{gunluk_getiri:+.2f})")
+
+            if kod in BIST100_DERINLIKLI and islem_hacmi_tl >= 80_000_000:
+                puan += 14
+                sebepler.append("BIST 100 & yüksek derinlik")
+            elif islem_hacmi_tl >= 45_000_000:
+                puan += 9
+                sebepler.append("Güçlü işlem hacmi")
 
             if ema9 > ema21 > sma50:
                 puan += 10
-                sebepler.append("Çok günlü yükseliş trendi sıralı")
+                sebepler.append("Yükseliş trendi sıralı")
+            elif kapanis > sma50:
+                puan += 5
+                sebepler.append("50G ortalama üzerinde")
 
-            if zirve_uzaklik <= 0.45:
+            if zirve_uzaklik <= 0.55:
                 puan += 15
                 sebepler.append(f"Tam zirvede kapanış (%{zirve_uzaklik:.2f} fark)")
-            else:
-                puan += 9
+            elif zirve_uzaklik <= 1.20:
+                puan += 10
                 sebepler.append(f"Alıcılı kapanış (zirveye %{zirve_uzaklik:.2f})")
+            else:
+                puan += 5
+                sebepler.append(f"Destek üstü kapanış (zirveye %{zirve_uzaklik:.2f})")
 
-            if hacim_kat >= 1.8:
+            if hacim_kat >= 1.6:
                 puan += 12
                 sebepler.append(f"Güçlü hacim artışı ({hacim_kat:.1f}x)")
-            elif hacim_kat >= 1.25:
+            elif hacim_kat >= 1.15:
                 puan += 8
                 sebepler.append(f"Ortalamanın üzerinde hacim ({hacim_kat:.1f}x)")
+            else:
+                puan += 3
+                sebepler.append(f"Dengeli hacim ({hacim_kat:.1f}x)")
 
-            if cmf_val >= 0.08:
+            if cmf_val >= 0.07:
                 puan += 10
                 sebepler.append(f"Net para girişi (CMF: {cmf_val:.2f})")
-            elif cmf_val >= 0.03:
+            elif cmf_val >= 0.02:
                 puan += 6
                 sebepler.append(f"Pozitif para akışı (CMF: {cmf_val:.2f})")
 
@@ -7290,10 +7299,10 @@ with sekme2:
                 sebepler.append("Yatay sıkışma yukarı kırılıyor")
 
             nihai_puan = int(np.clip(puan, 0, 100))
-            if nihai_puan < 58:
+            if nihai_puan < 48:
                 return None
 
-            olasilik = round(min(84.0, max(56.0, 46.0 + (nihai_puan * 0.37))), 1)
+            olasilik = round(min(84.0, max(53.0, 44.0 + (nihai_puan * 0.38))), 1)
             return {
                 "Hisse": kod,
                 "Kapanış (₺)": round(kapanis, 2),
