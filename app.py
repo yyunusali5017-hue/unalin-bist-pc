@@ -3109,7 +3109,7 @@ def hisse_analiz_et(
     ):
         if rr_oran < min_rr_esik:
             return None, None
-# ==================== PARÇA 15 / 26 (KISIM 1A - v25.7 FIX - KADEMELİ GEVŞEME & ZİRVE KORUMA) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1A - v25.9 FIX - KADEMELİ GEVŞEME & ZİRVE KORUMA) ====================
     if hizli_tarama and not ayarlar.get("sadece_yuksek_karne", False):
         gecmis_adet, gecmis_oran, gecmis_getiri, karne_ozet, guven_puani = (
             0, 50.0, 0.0, "Aday Doğrulamada", 50
@@ -3152,17 +3152,17 @@ def hisse_analiz_et(
         (
             vade == "Günlük Al-Sat"
             and (
-                zirveden_gevseme_yuzde > 1.65
-                or (gun_ici_marj_yuzde > 1.50 and kapanis_konum_clv < 0.50)
+                zirveden_gevseme_yuzde > 3.10
+                or (gun_ici_marj_yuzde > 1.80 and kapanis_konum_clv < 0.45)
             )
         )
-        or (vade != "Günlük Al-Sat" and zirveden_gevseme_yuzde > 2.60 and getiri >= 3.0)
+        or (vade != "Günlük Al-Sat" and zirveden_gevseme_yuzde > 3.20 and getiri >= 3.0)
     )
     gunluk_tepe_gevseme_alim_engel = bool(
         (vade == "Günlük Al-Sat")
         and (
-            zirveden_gevseme_yuzde > 1.25
-            or (gun_ici_marj_yuzde > 1.50 and kapanis_konum_clv < 0.62)
+            zirveden_gevseme_yuzde > 2.65
+            or (gun_ici_marj_yuzde > 1.80 and kapanis_konum_clv < 0.52)
         )
     )
 
