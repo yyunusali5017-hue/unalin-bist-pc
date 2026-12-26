@@ -3243,7 +3243,7 @@ def hisse_analiz_et(
         and not gunluk_ayrisma_yetersiz
         and not boga_tuzagi_riski
     )
-# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v25.8 - 3 VADE ÖZEL KURAL MOTORU) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v22.7 - HEDEF UYUMLU ONAY EŞİĞİ) ====================
     st_son_deger = float(df["ST"].iat[-1])
     if vade == "Günlük Al-Sat":
         hizli_ort = max(ema5, ema9)
@@ -3299,6 +3299,11 @@ def hisse_analiz_et(
         if hedef_2 <= hedef_1:
             hedef_2 = round(hedef_1 + max(atr * 1.4, kapanis * 0.05), 2)
 
+        # Onay eşiği Hedef 1'e çok yakınsa veya üstündeyse önce EMA21/SMA50 ara kırılımını baz al
+        if kontrol_esik_fiyat >= hedef_1 * 0.94:
+            ara_orta = min(ema21, sma50) if kapanis < min(ema21, sma50) else max(ema21, kapanis)
+            kontrol_esik_fiyat = round(min(ara_orta * 1.008, hedef_1 * 0.90), 2)
+
     else:
         uzun_direncler = sorted([
             d for d in (fib_tepe, fib_ext_1272, fib_ext_1618)
@@ -3311,6 +3316,14 @@ def hisse_analiz_et(
                 hedef_2 = round(min(max(hedef_2, ust_uzun[0]), kapanis * 1.90), 2)
         if hedef_2 <= hedef_1:
             hedef_2 = round(hedef_1 + max(atr * 2.5, kapanis * 0.10), 2)
+
+        # SMA200 çok yukarıdaysa onay eşiğinin Hedef 1'i aşmasını önle, ara trend dönüşünü (EMA21/SMA50) kullan
+        if kontrol_esik_fiyat >= hedef_1 * 0.92:
+            ara_uzun = (
+                sma50 if (kapanis < sma50 and sma50 < hedef_1 * 0.88)
+                else max(ema21, kapanis)
+            )
+            kontrol_esik_fiyat = round(min(ara_uzun * 1.01, hedef_1 * 0.85), 2)
 
     risk = max(kapanis - stop_loss, 0.01)
     odul = max(hedef_1 - kapanis, 0.0)
@@ -3380,6 +3393,7 @@ def hisse_analiz_et(
         and ("Pozitif Uyumsuzluk" in uyumsuzluk_durum or cmf_son > 0.01)
     )
 
+    # 1. Günlük Al-Sat Özel Trend Kuralı (Hızlı EMA9 + Seans VWAP)
     gunluk_trend_uygun = bool(
         (vade == "Günlük Al-Sat")
         and (kapanis > ema9)
@@ -3388,6 +3402,7 @@ def hisse_analiz_et(
         and (st_son_yon == 1 or psar_pozitif)
     )
 
+    # 2. Orta Vade Özel Trend Kuralı (EMA21 + SMA50 + Haftalık Uyum + ADX >= 18)
     orta_vade_trend_uygun = bool(
         (vade == "Orta Vade")
         and (kapanis > ema21)
@@ -3400,6 +3415,7 @@ def hisse_analiz_et(
         and (haftalik_onay or haftalik_st_pozitif)
     )
 
+    # 3. Uzun Vade Özel Trend & Bilanço Kuralı (SMA200 + Ichimoku Bulutu + Temel Sağlamlık)
     uzun_temel_saglam = bool(
         (fk is None or (0 < fk <= 24.0))
         and (roe is None or roe >= 12.0)
