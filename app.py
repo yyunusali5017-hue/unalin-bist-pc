@@ -3745,7 +3745,7 @@ def hisse_analiz_et(
             f"acele etme. Hacim artışıyla birlikte {al_alt}-{al_ust} ₺ "
             f"bölgesini takip et.{temel_cumle}"
         )
-# ==================== PARÇA 15 / 26 (KISIM 2B2 - GÜNCEL - ÇELİŞKİSİZ UYUMSUZLUK NOTU) ====================
+# ==================== PARÇA 15 / 26 (KISIM 2B2 - GÜNCEL v25.9 - GERÇEK HACİM & SEANS ONAYI UYUMU) ====================
     elif st_son_yon == 1 and kapanis > ema21 and cmf_son > 0:
         karar = "🟡 TREND POZİTİF — TUT / BEKLE"
         ozet = (
@@ -3755,12 +3755,29 @@ def hisse_analiz_et(
     elif (kapanis > ema9 and kapanis > ema21 and psar_pozitif) and (
         mum_formasyon != "Standart" or al_onay >= 4
     ):
-        karar = "🟡 HACİM ZAYIF — BEKLE"
-        ozet = (
-            f"Yukarı dönüş sinyali belirdi ama para girişi henüz zayıf, "
-            f"bekle. {kontrol_esik_fiyat} ₺ üzerinde hacimli kapanış "
-            f"olursa tekrar kontrol et.{temel_cumle}"
-        )
+        if hacim_x >= 1.20:
+            karar = f"🟡 SEANS ONAYI BEKLENİYOR ({hacim_x:.1f}x) — BEKLE"
+            ozet = (
+                f"Günlük görünüm ve hacim ({hacim_x:.1f}x) güçlü ancak 1 saatlik "
+                f"seans içi ortalamalar henüz tam onay vermedi. {kontrol_esik_fiyat} ₺ "
+                f"üzerinde kalıcı olursa tekrar kontrol et.{temel_cumle}"
+            )
+        else:
+            karar = f"🟡 HACİM ZAYIF ({hacim_x:.1f}x) — BEKLE"
+            if cmf_son >= 0.03:
+                hacim_yorum = (
+                    f"Yukarı dönüş sinyali ve para girişi pozitif ancak işlem hacmi "
+                    f"henüz düşük ({hacim_x:.1f}x), acele etme."
+                )
+            else:
+                hacim_yorum = (
+                    f"Yukarı dönüş sinyali belirdi ama hacim ve para girişi henüz "
+                    f"zayıf ({hacim_x:.1f}x), bekle."
+                )
+            ozet = (
+                f"{hacim_yorum} {kontrol_esik_fiyat} ₺ üzerinde hacimli kapanış "
+                f"olursa tekrar kontrol et.{temel_cumle}"
+            )
     elif (getiri >= 0.0 and kapanis > stop_loss) or (
         kapanis > stop_loss * 1.015 and getiri > -1.0 and rsi >= 40.0
     ):
@@ -3815,13 +3832,12 @@ def hisse_analiz_et(
 
     alim_uygun_degil_etiketleri = (
         "BÖLÜNME", "AŞAĞI KIRILIM", "AŞAĞI YÖNLÜ", "ANA TREND AŞAĞI",
-        "DESTEK KAYBI", "SATILABİLİR", "UYGUN DEĞİL",
-        "HACİM ZAYIF", "AŞAĞI PATLAMA"
+        "DESTEK KAYBI", "SATILABİLİR", "UYGUN DEĞİL", "AŞAĞI PATLAMA"
     )
     bekleme_etiketleri = (
         "BEKLE", "DİRENCE GELDİ", "DİPTEN DÖNÜŞ", "HIZLI TOPARLANDI",
         "DİRENÇ ZORLANIYOR", "YÖNÜ NET DEĞİL", "HACİM BEKLENİYOR",
-        "YUKARI DÖNÜŞ ADAYI"
+        "YUKARI DÖNÜŞ ADAYI", "HACİM ZAYIF", "SEANS ONAYI BEKLENİYOR"
     )
 
     etkin_sikisma_lot_esik = max(1.20, float(ayarlar.get("min_hacim", 0.85)))
@@ -3869,6 +3885,8 @@ def hisse_analiz_et(
             or "DİRENÇ ZORLANIYOR" in karar
             or "YÖNÜ NET DEĞİL" in karar
             or "HACİM BEKLENİYOR" in karar
+            or "HACİM ZAYIF" in karar
+            or "SEANS ONAYI BEKLENİYOR" in karar
             or "YUKARI DÖNÜŞ ADAYI" in karar
         ):
             satis_plani_metin = (
@@ -7244,7 +7262,7 @@ with sekme2:
             }
         except Exception:
             return None
-# ==================== PARÇA 26 / 26 (KISIM 2C-1 - v25.2 - YÖNLÜ DEVRE KESİCİ KORUMASI) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2C-1 - 1. YARI - GÜNCEL v25.9) ====================
     if yarin_tara_btn:
         st.session_state.pop("yarin_acilis_df", None)
         gc.collect()
@@ -7310,7 +7328,7 @@ with sekme2:
                     key=lambda x: (x["Açılış Puanı"], x["Hacim Katı"], x["Günlük (%)"]),
                     reverse=True
                 )[:35]
-
+# ==================== PARÇA 26 / 26 (KISIM 2C-1 - 2. YARI - GÜNCEL v25.9) ====================
                 def _yarin_kap_denetle(aday_item):
                     kod_k = aday_item["Hisse"]
                     p_mevcut = int(aday_item["Açılış Puanı"])
@@ -7334,7 +7352,6 @@ with sekme2:
                     poz_kelimeler = ("ihale", "sözleşme", "iş ilişkisi", "sipariş", "geri alım", "bedelsiz")
                     for hb in haberler_kap:
                         b_kucuk = hb.get("baslik", "").lower()
-                        # Yalnızca gerçek tedbir/yasak veya düşüş yönlü devre kesici varsa ele; yukarı yönlü devre kesiciyi eleme
                         if any(rk in b_kucuk for rk in risk_kelimeler):
                             return None
                         if "devre kesici" in b_kucuk and gun_getiri_k <= -1.0:
@@ -7379,13 +7396,13 @@ with sekme2:
 
                     tz_ist = pytz.timezone("Europe/Istanbul")
                     simdi_ist = datetime.now(tz_ist)
-                    if simdi_ist.hour < 10:
-                        seans_ts = pd.Timestamp(simdi_ist.date()) - pd.Timedelta(days=1)
+                    seans_ts = pd.Timestamp(simdi_ist.date())
+                    if simdi_ist.weekday() >= 5 or simdi_ist.hour < 10:
+                        if simdi_ist.weekday() < 5 and simdi_ist.hour < 10:
+                            seans_ts -= pd.Timedelta(days=1)
                         while seans_ts.weekday() >= 5:
                             seans_ts -= pd.Timedelta(days=1)
-                        tarih_bugun = seans_ts.strftime("%Y-%m-%d")
-                    else:
-                        tarih_bugun = simdi_ist.strftime("%Y-%m-%d")
+                    tarih_bugun = seans_ts.strftime("%Y-%m-%d")
 
                     mevcut_kayit = st.session_state.yarin_gecmis_df.copy()
                     if not mevcut_kayit.empty and "Tahmin Tarihi" in mevcut_kayit.columns:
