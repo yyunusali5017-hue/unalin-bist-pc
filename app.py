@@ -2207,7 +2207,7 @@ def hisse_analiz_et(
             canli_fiyat = manuel_fiyat
     except (TypeError, ValueError):
         manuel_fiyat = 0.0
-# ==================== PARÇA 10 / 26 (KISIM B - v25.8 GÜNCEL - SEANS DIŞI SAHTE MUM KORUMALI) ====================
+# ==================== PARÇA 10 / 26 (KISIM B - v26.1 GÜNCEL - GERÇEK DİP DÖNÜŞ & SEANS KORUMALI) ====================
     tz_ist = pytz.timezone("Europe/Istanbul")
     simdi_ist = datetime.now(tz_ist)
     bugun_tarih_str = simdi_ist.strftime("%Y-%m-%d")
@@ -2345,7 +2345,8 @@ def hisse_analiz_et(
                 return None, None
 
         if dip_donus_modu:
-            if getiri < -2.0 or getiri > maks_gunluk_esik:
+            on_sma50 = float(df.get("Close").rolling(50).mean().iat[-1])
+            if getiri < -2.5 or getiri > 1.85 or (getiri_5g > -2.5 and kapanis > on_sma50):
                 return None, None
         elif vade == "Günlük Al-Sat" and not ayarlar.get("sadece_patlama", False) and not herhangi_sikisma_on:
             if gap_veya_tavan_riski or erken_prim_astimi or getiri < -0.45:
@@ -2757,7 +2758,7 @@ def hisse_analiz_et(
     )
     direnc_yakin_riski = bool(0 < direnc_mesafe_yuzde < 1.8)
     ortalamadan_uzak_riski = bool(ema21_uzaklik_yuzde > 13.0)
-# ==================== PARÇA 14 / 26 (1. YARI - v25.0 - GERÇEK ANALİST TEKNİK KURALLARI) ====================
+# ==================== PARÇA 14 / 26 (1. YARI - v26.1 - GERÇEK DİP DÖNÜŞ & ANALİST KURALLARI) ====================
     ema5 = float(df.get("EMA5").iat[-1])
     dip_donus_formasyonu = bool(
         ("Pozitif Uyumsuzluk" in uyumsuzluk_durum)
@@ -2810,7 +2811,7 @@ def hisse_analiz_et(
         if dip_donus_modu:
             if not erken_dip_donusu:
                 return None, None
-            if getiri < -1.5 or getiri > float(ayarlar.get("max_gunluk_getiri", 3.5)):
+            if getiri < -2.5 or getiri > 1.85 or (getiri_5g > -2.5 and kapanis > sma50):
                 return None, None
 
         if deger_karlilik_modu:
