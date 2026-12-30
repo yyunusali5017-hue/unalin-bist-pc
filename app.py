@@ -3247,7 +3247,7 @@ def hisse_analiz_et(
         and not gunluk_ayrisma_yetersiz
         and not boga_tuzagi_riski
     )
-# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v25.8 - 3 VADE ÖZEL KURAL MOTORU) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v26.6 - DESTEK/DİRENÇ ÇAKIŞMA KORUMALI) ====================
     st_son_deger = float(df["ST"].iat[-1])
     if vade == "Günlük Al-Sat":
         hizli_ort = max(ema5, ema9)
@@ -3335,8 +3335,188 @@ def hisse_analiz_et(
         en_yakin_destek = max(uzun_destek_adaylar, default=al_alt)
 
     ilk_dirence_uzaklik = ((en_yakin_direnc - kapanis) / kapanis) * 100.0 if kapanis > 0 else 99.0
-    direnc_tampon_esik = 1.5
-    ilk_dirence_geldi = bool(0 <= ilk_dirence_uzaklik <= direnc_tampon_esik)
+    direnc_tampon_esik = 1.15
+    ilk_dirence_geldi = bool(
+        (0 <= ilk_dirence_uzaklik <= direnc_tampon_esik)
+        and (kapanis > al_ust * 1.005)
+    )
+
+    destege_uzaklik = ((kapanis - en_yakin_destek) / kapanis) * 100.0 if kapanis > 0 else 99.0
+    destege_geldi = bool(0 <= destege_uzaklik <= 2.2 and kapanis > stop_loss)
+
+    temel_notlar = []
+    if fk is not None and fk > 0:
+        if fk <= 10.0:
+            temel_notlar.append("şirket çarpanları oldukça ucuz")
+        elif fk <= 18.0:
+            temel_notlar.append("şirket değeri makul")
+        elif fk >= 35.0:
+            temel_notlar.append("şirket çarpanları pahalı")
+    if pddd is not None and 0 < pddd <= 1.8:
+        temel_notlar.append("defter değerine göre iskontolu")
+    if roe is not None and roe >= 25.0:
+        temel_notlar.append("kârlılığı güçlü")
+
+    if temel_notlar:
+        birlesik_temel = ", ".join(temel_notlar)
+        birlesik_temel = birlesik_temel[0].upper() + birlesik_temel[1:]
+        temel_cumle = f" {birlesik_temel}."
+    else:
+        temel_cumle = ""
+
+    if cmf_son > 0.05:
+        para_cumle = "Güçlü para girişi ve hacim yükselişi destekliyor."
+    elif cmf_son >= 0.0:
+        para_cumle = "Para akışı pozitif seyrediyor."
+    else:
+        para_cumle = "Para çıkışı gözlense de diğer trend göstergeleri pozitif."
+
+    if yarin_dikkat_adayi:
+        para_cumle += " ✨ ERKEN TİYO: Sıkışma, mum yapısı ve para girişi bir sonraki seans için yükseliş potansiyeline işaret ediyor."
+
+    hacim_yuksek_mi = bool(hacim_x >= 1.40)
+    sikisma_yon_asagi = bool(
+        (bugun_sikisma or son_3_sikisma)
+        and sqz_mom_son < 0
+        and cmf_son < 0
+        and kapanis < aktif_vwap
+    )
+    dipte_sikisma_var = bool(
+        (bugun_sikisma or son_3_sikisma)
+        and rsi < 46
+        and ("Pozitif Uyumsuzluk" in uyumsuzluk_durum or cmf_son > 0.01)
+    )
+
+    gunluk_trend_uygun = bool(
+        (vade == "Günlük Al-Sat")
+        and (kapanis > ema9)
+        and (kapanis > ema21)
+        and (kapanis > aktif_vwap)
+        and (st_son_yon == 1 or psar_pozitif)
+    )
+
+    orta_vade_trend_uygun = bool(
+        (vade == "Orta Vade")
+        and (kapanis > ema21)
+        and (kapanis > sma50)
+        and (ema21 >= sma50 * 0.995)
+        and (st_son_yon == 1)
+        and (adx_son >= 18.0)
+        and (cmf_son >= 0.015)
+        and (40.0 <= rsi <= 70.0)
+        and (haftalik_onay or haftalik_st_pozitif)
+    )
+
+    uzun_temel_saglam = bool(
+        (fk is None or (0 < fk <= 24.0))
+        and (roe is None or roe >= 12.0)
+        and (borc_ozsermaye is None or borc_ozsermaye <= 190.0)
+    )
+    uzun_vade_trend_uygun = bool(
+        (vade == "Uzun Vade")
+        and (not np.isnan(sma200) and kapanis > sma200)
+        and (kapanis > sma50)
+        and (kapanis > ichi_ust)
+        and (st_son_yon == 1)
+        and (cmf_son >= 0.0)
+        and (38.0 <= haftalik_rsi <= 70.0)
+        and uzun_temel_saglam
+    )
+
+    hacim_onayli = bool(hacim_x >= float(ayarlar.get("min_hacim", 0.85)))
+# ==================== PARÇA 15 / 26 (KISIM 1B - GÜNCEL v26.6 - DESTEK/DİRENÇ ÇAKIŞMA KORUMALI) ====================
+    st_son_deger = float(df["ST"].iat[-1])
+    if vade == "Günlük Al-Sat":
+        hizli_ort = max(ema5, ema9)
+        ort_direnc = (
+            hizli_ort if kapanis < hizli_ort else max(ema9, aktif_vwap, kapanis)
+        )
+        kontrol_esik_fiyat = round(ort_direnc * 1.004, 2)
+    elif vade == "Orta Vade":
+        ort_direnc = (
+            max(ema21, sma50) if kapanis < sma50 else max(ema21, kapanis)
+        )
+        kontrol_esik_fiyat = round(ort_direnc * 1.008, 2)
+    else:
+        uzun_ort = max(sma50, sma200) if not np.isnan(sma200) else sma50
+        ort_direnc = uzun_ort if kapanis < uzun_ort else max(sma50, kapanis)
+        kontrol_esik_fiyat = round(uzun_ort * 1.01, 2)
+
+    if vade == "Günlük Al-Sat":
+        aday_direncler = sorted([
+            d for d in (piv_r1, piv_r2, bbu, swing_tepe, fib_tepe)
+            if d > kontrol_esik_fiyat * 1.012
+        ])
+        if aday_direncler:
+            hedef_1 = round(aday_direncler[0], 2)
+            ust_direncler = [d for d in aday_direncler[1:] if d > hedef_1 * 1.02]
+            if ust_direncler:
+                hedef_2 = round(ust_direncler[0], 2)
+            else:
+                hedef_2 = round(max(hedef_2, hedef_1 + (atr * 1.0)), 2)
+
+        if kapanis > 0:
+            maks_gunluk_h1 = round(max(kapanis + (atr * 1.8), kapanis * 1.06), 2)
+            if hedef_1 > maks_gunluk_h1:
+                hedef_1 = maks_gunluk_h1
+            maks_gunluk_h2 = round(max(hedef_1 + (atr * 1.5), kapanis * 1.11), 2)
+            if hedef_2 > maks_gunluk_h2:
+                hedef_2 = maks_gunluk_h2
+            if hedef_2 <= hedef_1:
+                hedef_2 = round(hedef_1 + max(atr * 0.8, kapanis * 0.025), 2)
+
+    elif vade == "Orta Vade":
+        orta_direncler = sorted([
+            d for d in (fib_tepe, fib_ext_1272, fib_ext_1618)
+            if d > max(kontrol_esik_fiyat * 1.02, kapanis + (atr * 1.8))
+        ])
+        if orta_direncler:
+            hedef_1 = round(min(orta_direncler[0], kapanis * 1.24), 2)
+            ust_orta = [d for d in orta_direncler[1:] if d > hedef_1 * 1.03]
+            if ust_orta:
+                hedef_2 = round(min(ust_orta[0], kapanis * 1.38), 2)
+            else:
+                hedef_2 = round(max(hedef_2, hedef_1 + (atr * 1.6)), 2)
+        if hedef_2 <= hedef_1:
+            hedef_2 = round(hedef_1 + max(atr * 1.4, kapanis * 0.05), 2)
+
+    else:
+        uzun_direncler = sorted([
+            d for d in (fib_tepe, fib_ext_1272, fib_ext_1618)
+            if d > max(kontrol_esik_fiyat * 1.04, kapanis + (atr * 3.5))
+        ])
+        if uzun_direncler:
+            hedef_1 = round(min(max(hedef_1, uzun_direncler[0]), kapanis * 1.55), 2)
+            ust_uzun = [d for d in uzun_direncler[1:] if d > hedef_1 * 1.05]
+            if ust_uzun:
+                hedef_2 = round(min(max(hedef_2, ust_uzun[0]), kapanis * 1.90), 2)
+        if hedef_2 <= hedef_1:
+            hedef_2 = round(hedef_1 + max(atr * 2.5, kapanis * 0.10), 2)
+
+    risk = max(kapanis - stop_loss, 0.01)
+    odul = max(hedef_1 - kapanis, 0.0)
+    rr_oran = round(odul / risk, 2)
+    yetersiz_rr = rr_oran < (1.15 if vade == "Günlük Al-Sat" else 1.25)
+
+    if vade == "Günlük Al-Sat":
+        en_yakin_direnc = min([d for d in (piv_r1, fib_tepe) if d > kapanis], default=hedef_1)
+        en_yakin_destek = max([d for d in (ema9, ema21, piv_s1) if d <= kapanis], default=al_alt)
+    elif vade == "Orta Vade":
+        en_yakin_direnc = fib_tepe if fib_tepe > kapanis else hedef_1
+        en_yakin_destek = max([d for d in (ema21, sma50, fib_618) if d <= kapanis], default=al_alt)
+    else:
+        en_yakin_direnc = fib_tepe if fib_tepe > kapanis else hedef_1
+        uzun_destek_adaylar = [d for d in (sma50, fib_618) if d <= kapanis]
+        if not np.isnan(sma200) and sma200 <= kapanis:
+            uzun_destek_adaylar.append(sma200)
+        en_yakin_destek = max(uzun_destek_adaylar, default=al_alt)
+
+    ilk_dirence_uzaklik = ((en_yakin_direnc - kapanis) / kapanis) * 100.0 if kapanis > 0 else 99.0
+    direnc_tampon_esik = 1.15
+    ilk_dirence_geldi = bool(
+        (0 <= ilk_dirence_uzaklik <= direnc_tampon_esik)
+        and (kapanis > al_ust * 1.005)
+    )
 
     destege_uzaklik = ((kapanis - en_yakin_destek) / kapanis) * 100.0 if kapanis > 0 else 99.0
     destege_geldi = bool(0 <= destege_uzaklik <= 2.2 and kapanis > stop_loss)
