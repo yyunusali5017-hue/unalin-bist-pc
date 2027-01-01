@@ -4764,16 +4764,25 @@ def sutun_ayarlari_getir():
         "Robot Özeti": st.column_config.TextColumn("Robot Yorumu", width=360),
         "Kontrol Notları": st.column_config.TextColumn("🛡️ Kontrol Zekâsı Notları", width="medium"),
     }
-# ==================== PARÇA 20 / 26 (1. YARI - GÜNCEL v27.0 - TELEFON / PC MOD SEÇİCİLİ) ====================
+# ==================== PARÇA 20 / 26 (1. YARI - GÜNCEL v27.0 - KALICI TELEFON / PC MOD SEÇİCİLİ) ====================
 with st.sidebar:
     st.header("🎛️ Çalışma & Hassasiyet Modu")
+    mod_secenekler = [
+        "📱 Telefon Modu (Erken Yukarı & Aşağı Kırılım)",
+        "💻 PC Modu (Kurumsal Standart)"
+    ]
+    url_mod = str(st.query_params.get("mod", "telefon")).lower()
+    varsayilan_mod_idx = 1 if url_mod == "pc" else 0
+
+    def _mod_url_kaydet():
+        secilen = st.session_state.get("sidebar_calisma_modu_radio", mod_secenekler[0])
+        st.query_params["mod"] = "pc" if "PC" in secilen else "telefon"
+
     calisma_modu_sec = st.radio(
         "Analiz Hassasiyeti Seçin",
-        options=[
-            "📱 Telefon Modu (Erken Yukarı & Aşağı Kırılım)",
-            "💻 PC Modu (Kurumsal Standart)"
-        ],
-        index=0,
+        options=mod_secenekler,
+        index=varsayilan_mod_idx,
+        on_change=_mod_url_kaydet,
         key="sidebar_calisma_modu_radio"
     )
     st.divider()
