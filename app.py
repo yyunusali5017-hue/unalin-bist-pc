@@ -5427,7 +5427,7 @@ with sekme1:
                     (ema21_ustu_sayac / gecerli_piyasa_sayac) * 100.0, 1
                 )
                 st.session_state["piyasa_genisligi_detay"] = f"{ema21_ustu_sayac}/{gecerli_piyasa_sayac}"
-# ==================== PARÇA 21 / 26 (KISIM B1 - v27.0 - TUZAK/DİRENÇ SIZINTISIZ DOĞRULAMA) ====================
+# ==================== PARÇA 21 / 26 (KISIM B1 - v27.0 - TELEFON ESNEK 1H & PC STANDART DOĞRULAMA) ====================
             if sonuclar:
                 herhangi_sikisma_tarama = bool(sadece_sikisma or sadece_hacimli_sikisma)
                 on_eleme_limiti = 28 if (herhangi_sikisma_tarama or sadece_patlama) else 15
@@ -5476,6 +5476,8 @@ with sekme1:
                     .reset_index(drop=True)
                 )
 
+                telefon_mod_aktif = "Telefon" in str(calisma_modu_sec)
+
                 def _hizli_canli_fiyat_guncelle(satir_dict):
                     kod_h = satir_dict["Hisse"]
                     sembol_yenile = f"{kod_h}.IS"
@@ -5523,9 +5525,10 @@ with sekme1:
                             gun_ici_coklu_onay_kontrol_et(kod_h, sadece_1h=True)
                         )
                         guncel_f_kontrol = float(satir_dict.get("Güncel Fiyat") or 0.0)
-                        if var_1s and (not onay_1s or rsi_1s > 75.0):
+                        vwap_tolerans = 0.992 if telefon_mod_aktif else 0.997
+                        if var_1s and not telefon_mod_aktif and (not onay_1s or rsi_1s > 75.0):
                             return None, None
-                        if svwap_1s > 0 and guncel_f_kontrol < (svwap_1s * 0.997):
+                        if svwap_1s > 0 and guncel_f_kontrol < (svwap_1s * vwap_tolerans):
                             return None, None
 
                     if herhangi_sikisma_tarama and (
@@ -5539,17 +5542,24 @@ with sekme1:
                     if sadece_patlama:
                         if "PATLAMA" not in sp_guncel and "PATLAMA" not in karar_guncel:
                             return None, None
-                        min_p_esik = 0.35 if xu_degisim <= -0.80 else 0.50
+                        min_p_esik = 0.25 if telefon_mod_aktif else (0.35 if xu_degisim <= -0.80 else 0.50)
                         if canli_getiri < min_p_esik or canli_getiri > 4.50:
                             return None, None
 
                     if not piyasa_rontgeni and not herhangi_sikisma_tarama and not sadece_patlama:
-                        olumsuz_etiketler = (
-                            "BÖLÜNME", "AŞAĞI KIRILIM", "AŞAĞI YÖNLÜ",
-                            "ANA TREND AŞAĞI", "DESTEK KAYBI", "SATILABİLİR",
-                            "UYGUN DEĞİL", "AŞAĞI PATLAMA", "TUZAK RİSKİ",
-                            "DİRENCE GELDİ", "DAR BANTTA SIKIŞTI", "DİRENÇTE"
-                        )
+                        if telefon_mod_aktif:
+                            olumsuz_etiketler = (
+                                "BÖLÜNME", "AŞAĞI KIRILIM", "AŞAĞI YÖNLÜ",
+                                "ANA TREND AŞAĞI", "DESTEK KAYBI", "SATILABİLİR",
+                                "UYGUN DEĞİL", "AŞAĞI PATLAMA"
+                            )
+                        else:
+                            olumsuz_etiketler = (
+                                "BÖLÜNME", "AŞAĞI KIRILIM", "AŞAĞI YÖNLÜ",
+                                "ANA TREND AŞAĞI", "DESTEK KAYBI", "SATILABİLİR",
+                                "UYGUN DEĞİL", "AŞAĞI PATLAMA", "TUZAK RİSKİ",
+                                "DİRENCE GELDİ", "DAR BANTTA SIKIŞTI", "DİRENÇTE"
+                            )
                         if any(etk in karar_guncel for etk in olumsuz_etiketler):
                             return None, None
 
@@ -5564,7 +5574,7 @@ with sekme1:
                             if vade_secimi == "Orta Vade" and canli_getiri <= -3.5:
                                 return None, None
 
-                    return satir_dict, islenmis_g_df  
+                    return satir_dict, islenmis_g_df                 
 # ==================== PARÇA 21 / 26 (KISIM B2-1 - 1. YARI - GÜNCEL v23.1) ====================
                 aday_listesi = df_on_eleme.to_dict("records")
                 dogrulama_baslangic = time.time()
@@ -7010,7 +7020,7 @@ with sekme5:
                     bos_gecmis.to_csv(gecmis_dosyasi, index=False)
                     st.session_state.gecmis_df = bos_gecmis
                     st.rerun()
-# ==================== PARÇA 26 / 26 (KISIM 2B - YARIN AÇILIŞ TARAMA MOTORU v27.0) ====================
+# ==================== PARÇA 26 / 26 (KISIM 2B - YARIN AÇILIŞ TARAMA MOTORU v27.0 - MOD UYUMLU) ====================
 with sekme2:
     st.subheader("🌅 Yarın Pozitif Açılış Adayları & Başarı Takibi")
     st.warning(
@@ -7073,6 +7083,8 @@ with sekme2:
             key="yarin_acilis_dogrula_btn"
         )
 
+    yarin_telefon_mod = "Telefon" in str(calisma_modu_sec)
+
     def _yarin_acilis_hisse_puanla(sembol, df_h, tv_sozluk):
         if df_h is None or len(df_h) < 55:
             return None
@@ -7109,25 +7121,29 @@ with sekme2:
                     onceki_kap = float(df_c["Close"].iat[-3])
 
             gunluk_getiri = ((kapanis - onceki_kap) / onceki_kap) * 100.0
-            if gunluk_getiri < 0.15 or gunluk_getiri > 4.50:
+            min_getiri_esik = 0.05 if yarin_telefon_mod else 0.45
+            max_getiri_esik = 4.80 if yarin_telefon_mod else 3.90
+            if gunluk_getiri < min_getiri_esik or gunluk_getiri > max_getiri_esik:
                 return None
 
             bes_gun_once = float(df_c["Close"].iat[-6]) if len(df_c) >= 6 else onceki_kap
             getiri_5g = ((kapanis - bes_gun_once) / bes_gun_once) * 100.0 if bes_gun_once > 0 else gunluk_getiri
-            if getiri_5g > 13.5:
+            if getiri_5g > (15.0 if yarin_telefon_mod else 12.0):
                 return None
 
             gun_aralik = max(yuksek - dusuk, 1e-9)
             clv_oran = (kapanis - dusuk) / gun_aralik if (yuksek - dusuk) > 0 else 0.50
             zirve_uzaklik = ((yuksek - kapanis) / yuksek) * 100.0 if yuksek > 0 else 99.0
-            if clv_oran < 0.62 or zirve_uzaklik > 1.85:
+            min_clv = 0.56 if yarin_telefon_mod else 0.68
+            max_zirve_uz = 2.30 if yarin_telefon_mod else 1.25
+            if clv_oran < min_clv or zirve_uzaklik > max_zirve_uz:
                 return None
 
             ort_vol20 = float(df_c["Volume"].iloc[:-1].tail(20).mean())
             if ort_vol20 <= 0:
                 return None
             hacim_kat = seans_hacim_carpani_hesapla(bugun_vol, ort_vol20)
-            if hacim_kat < 0.85:
+            if hacim_kat < (0.75 if yarin_telefon_mod else 1.05):
                 return None
 
             islem_hacmi_tl = kapanis * max(bugun_vol, ort_vol20)
@@ -7137,21 +7153,24 @@ with sekme2:
             ema9 = float(df_c["Close"].ewm(span=9, adjust=False).mean().iat[-1])
             ema21 = float(df_c["Close"].ewm(span=21, adjust=False).mean().iat[-1])
             sma50 = float(df_c["Close"].rolling(50).mean().iat[-1])
-            if kapanis <= ema9 * 0.996 or kapanis <= ema21 * 0.995:
-                return None
+            if yarin_telefon_mod:
+                if kapanis <= ema9 * 0.992 or kapanis <= ema21 * 0.990:
+                    return None
+            else:
+                if kapanis <= ema9 or kapanis <= ema21 or kapanis <= sma50 * 0.995:
+                    return None
 
             rsi_val = float(hesapla_rsi(df_c["Close"], 14).iat[-1])
-            if np.isnan(rsi_val) or rsi_val < 42.0 or rsi_val > 71.0:
+            if np.isnan(rsi_val) or rsi_val < (40.0 if yarin_telefon_mod else 45.0) or rsi_val > (72.0 if yarin_telefon_mod else 68.0):
                 return None
 
             cmf_val = float(hesapla_cmf(df_c["High"], df_c["Low"], df_c["Close"], df_c["Volume"], 20).iat[-1])
-            if np.isnan(cmf_val) or cmf_val < 0.005:
+            if np.isnan(cmf_val) or cmf_val < (0.002 if yarin_telefon_mod else 0.025):
                 return None
 
             sikisma_s, sqz_mom_s = hesapla_squeeze_pro(df_c["High"], df_c["Low"], df_c["Close"], 20)
             son_sikisma = bool(sikisma_s.tail(3).any()) and float(sqz_mom_s.iat[-1]) > 0
 
-            # Dengeli puan dağılımı (Tüm adayların 100'e yapışmasını önler)
             puan = 22
             sebepler = []
 
