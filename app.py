@@ -4009,6 +4009,146 @@ def hisse_analiz_et(
         if not sikisma_veya_patlama_aktif:
             if any(etiket in karar for etiket in olumsuz_etiketler):
                 return None, None
+# ==================== PARÇA 16 / 26 (KISIM A - v27.0 - SESSİZ MAL TOPLAMA RVOL & 5 GRUPLU SKOR) ====================
+    son3_ort_h = float(df.get("Volume").iloc[:-1].tail(3).mean()) if len(df) >= 5 else ort_h20
+    rvol_3g = round(son3_ort_h / ort_h20, 2) if ort_h20 > 0 else 1.0
+    sessiz_mal_toplama = bool(
+        (rvol_3g >= 1.25)
+        and (cmf_son >= 0.03)
+        and obv_pozitif
+        and (-1.0 <= getiri_5g <= 7.5)
+        and (kapanis >= ema21 * 0.99)
+    )
+
+    trend_puani = 0
+    if st_son_yon == 1:
+        trend_puani += 8
+    if kapanis > aktif_vwap:
+        trend_puani += 6
+    if kapanis > ichi_ust:
+        trend_puani += 5
+    if psar_pozitif:
+        trend_puani += 3
+    if haftalik_onay:
+        trend_puani += 3
+    trend_puani = min(trend_puani, 25)
+
+    para_hacim_puani = 0
+    if cmf_son >= 0.06:
+        para_hacim_puani += 10
+    elif cmf_son > 0.01:
+        para_hacim_puani += 5
+    if obv_pozitif:
+        para_hacim_puani += 6
+    if hacim_x >= 1.50:
+        para_hacim_puani += 9
+    elif hacim_x >= 1.15:
+        para_hacim_puani += 5
+    if sessiz_mal_toplama:
+        para_hacim_puani += 3
+    para_hacim_puani = min(para_hacim_puani, 25)
+
+    momentum_puani = 0
+    if 45 <= rsi <= 68:
+        momentum_puani += 7
+    elif 40 <= rsi <= 72:
+        momentum_puani += 4
+    if macd_son > sig_son:
+        momentum_puani += 6
+    if adx_son >= 22:
+        momentum_puani += 7
+    elif adx_son >= 18:
+        momentum_puani += 4
+    momentum_puani = min(momentum_puani, 20)
+
+    yapi_puani = 0
+    if direnc_mesafe_yuzde >= 4.5:
+        yapi_puani += 6
+    elif direnc_mesafe_yuzde >= 2.0:
+        yapi_puani += 3
+    if patlama_var or bugun_sikisma or son_3_sikisma:
+        yapi_puani += 6
+    if "Pozitif Uyumsuzluk" in uyumsuzluk_durum:
+        yapi_puani += 4
+    elif "Negatif Uyumsuzluk" in uyumsuzluk_durum:
+        yapi_puani -= 6
+    if fk is not None and 0 < fk <= 15.0:
+        yapi_puani += 2
+    if roe is not None and roe >= 25.0:
+        yapi_puani += 2
+    yapi_puani = int(np.clip(yapi_puani, 0, 20))
+
+    piyasa_puani = 5
+    if rolatif_guc >= 1.0:
+        piyasa_puani += 3
+    elif rolatif_guc < -0.5:
+        piyasa_puani -= 2
+    if sektor_rolatif_guc is not None:
+        if sektor_rolatif_guc >= 0.8:
+            piyasa_puani += 2
+        elif sektor_rolatif_guc < -0.8:
+            piyasa_puani -= 2
+    piyasa_puani = int(np.clip(piyasa_puani, 0, 10))
+
+    skor = trend_puani + para_hacim_puani + momentum_puani + yapi_puani + piyasa_puani
+
+    if sessiz_mal_toplama:
+        ozet += f" | 🏦 Sessiz Mal Toplama (3G Hacim: {rvol_3g:.2f}x, Para Girişi Pozitif)"
+
+    kap_skor_etki = 0
+    kap_not = ""
+    if tekil_mod:
+        kap_skor_etki, kap_not, _ = kap_haber_analiz_et(temiz, getiri)
+        skor = max(skor + kap_skor_etki, 0)
+        if kap_not:
+            ozet += f" | {kap_not}"
+        if halka_arz_uyari_notu:
+            ozet += f" | {halka_arz_uyari_notu}"
+
+    if kaynak_uyumsuzluk_riski:
+        skor = max(skor - 12, 0)
+        guven_puani = max(0, guven_puani - 15)
+        ozet += " | ⚠️ Uyarı: Veri kaynakları arasında fiyat farkı gözlendi."
+
+    if endeks_degisim <= -2.5:
+        skor = max(skor - 12, 0)
+    elif endeks_degisim <= -1.5:
+        skor = max(skor - 6, 0)
+
+    nihai_skor = int(np.clip(skor, 0, 100))
+
+    rr_puan = min(rr_oran / 2.5, 1.0) * 100.0
+    if hizli_tarama:
+        kalite_endeksi = int(
+            round((nihai_skor * 0.70) + (rr_puan * 0.30))
+        )
+    else:
+        kalite_endeksi = int(
+            round((nihai_skor * 0.45) + (guven_puani * 0.35) + (rr_puan * 0.20))
+        )
+    if endeks_degisim <= -2.5:
+        kalite_endeksi = max(0, kalite_endeksi - 8)
+    elif endeks_degisim <= -1.5:
+        kalite_endeksi = max(0, kalite_endeksi - 5)
+
+    h_etiket = (
+        "✅" if haftalik_onay else ("⚠️" if haftalik_veri_var else "❓")
+    )
+    if vade == "Günlük Al-Sat":
+        if tekil_mod:
+            e_1s = "✅" if onay_1h else ("⏳" if veri_1h_var else "❓")
+            e_15d = "✅" if onay_15m else ("⏳" if veri_15m_var else "❓")
+            mtf_ozet = f"1S:{e_1s} | 15D:{e_15d} | 1H:{h_etiket}"
+        else:
+            mtf_ozet = f"1G:✅ | 1H:{h_etiket} | ⏳ Ön Eleme"
+    else:
+        mtf_ozet = f"1G:✅ | 1H:{h_etiket}"
+
+    sektor_gucu_metin = (
+        f"{sektor_kodu}: {sektor_rolatif_guc:+.2f}%"
+        if sektor_rolatif_guc is not None
+        else f"{sektor_kodu}: Veri Yok (puan katkısı yok)"
+    )
 # ==================== PARÇA 16 / 26 (KISIM B - GÜNCEL v27.0 - HACİM & TEMKİNLİ PLAN UYUMLU) ====================
     sonuc_dict = {
         "Hisse": temiz,
