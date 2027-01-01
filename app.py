@@ -3197,7 +3197,7 @@ def hisse_analiz_et(
     ):
         if rr_oran < min_rr_esik:
             return None, None
-# ==================== PARÇA 15 / 26 (KISIM 1A - v27.0 - TELEFON ERKEN KIRILIM & PC STANDART) ====================
+# ==================== PARÇA 15 / 26 (KISIM 1A - v27.0 - GÜÇLENDİRİLMİŞ HACİM & TUZAK KORUMALI) ====================
     if hizli_tarama and not ayarlar.get("sadece_yuksek_karne", False):
         gecmis_adet, gecmis_oran, gecmis_getiri, karne_ozet, guven_puani = (
             0, 50.0, 0.0, "Aday Doğrulamada", 50
@@ -3258,7 +3258,7 @@ def hisse_analiz_et(
     zirve_ustu_pay = ((kapanis - eski_zirve_60) / eski_zirve_60) * 100.0 if eski_zirve_60 > 0 else -1.0
     boga_tuzagi_riski = bool(
         (0.0 <= zirve_ustu_pay <= 2.2)
-        and (hacim_x < (1.00 if telefon_esnek_mod else 1.25) or cmf_son < 0.005 or kapanis_konum_clv < 0.60)
+        and (hacim_x < (1.10 if telefon_esnek_mod else 1.30) or cmf_son < 0.015 or kapanis_konum_clv < 0.62)
     )
 
     yarin_dikkat_adayi = bool(
@@ -3305,8 +3305,8 @@ def hisse_analiz_et(
 
     gunluk_erken_esik = 4.50 if momentum_avcisi else maks_gunluk_esik
     min_ilk_getiri = 0.15 if telefon_esnek_mod else 0.30
-    min_ilk_cmf = 0.010 if telefon_esnek_mod else 0.030
-    min_ilk_hacim = 0.90 if telefon_esnek_mod else 1.10
+    min_ilk_cmf = 0.015 if telefon_esnek_mod else 0.030
+    min_ilk_hacim = 1.05 if telefon_esnek_mod else 1.15
     min_ilk_rsi = 42 if telefon_esnek_mod else 45
     max_ilk_rsi = 69 if telefon_esnek_mod else 66
 
@@ -3322,7 +3322,7 @@ def hisse_analiz_et(
         and (cmf_son >= min_ilk_cmf)
         and (min_ilk_rsi <= rsi <= max_ilk_rsi)
         and (hacim_x >= min_ilk_hacim)
-        and (kapanis_konum_clv >= (0.56 if telefon_esnek_mod else 0.64) or gun_ici_marj_yuzde <= 1.65)
+        and (kapanis_konum_clv >= (0.58 if telefon_esnek_mod else 0.64) or gun_ici_marj_yuzde <= 1.65)
         and not gap_veya_tavan_riski
         and not gunluk_zirve_bozuldu
         and not gunluk_tepe_gevseme_alim_engel
