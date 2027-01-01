@@ -3634,7 +3634,7 @@ def hisse_analiz_et(
                 f"Hisse gün içinde yükselip direnci kıramadı ve zirvesinden (-%{zirveden_gevseme_yuzde:.1f}) geri "
                 f"çekildi, tepeden alma; {destek_notu}{temel_cumle}"
             )
-# ==================== PARÇA 15 / 26 (KISIM 2A - 2. PARÇA - GÜNCEL v27.0) ====================
+# ==================== PARÇA 15 / 26 (KISIM 2A - 2. PARÇA - GÜNCEL v27.1) ====================
     elif erken_prim_astimi and not patlama_var and not sikisma_modu_aktif:
         if pozisyonda_mi:
             karar = f"🟢 YÜKSELİŞ SÜRÜYOR (%{getiri:+.2f}) — POZİSYONU TUT"
@@ -3729,7 +3729,7 @@ def hisse_analiz_et(
             f"yeterince pozitif ayrışamadı (Göreli Güç: %{rolatif_guc:+.2f}), "
             f"{destek_ifade}{temel_cumle}"
         )
-    elif ilk_dirence_geldi and al_onay >= 6 and not sikisma_modu_aktif:
+    elif ilk_dirence_geldi and al_onay >= 6 and (not sikisma_modu_aktif or ilk_dirence_uzaklik < 1.10):
         if vade == "Günlük Al-Sat":
             if kapanis <= al_ust * 1.003:
                 karar = "⚠️ DAR BANTTA SIKIŞTI — BEKLE"
@@ -4149,7 +4149,7 @@ def hisse_analiz_et(
         if sektor_rolatif_guc is not None
         else f"{sektor_kodu}: Veri Yok (puan katkısı yok)"
     )
-# ==================== PARÇA 16 / 26 (KISIM B - GÜNCEL v27.0 - HACİM & TEMKİNLİ PLAN UYUMLU) ====================
+# ==================== PARÇA 16 / 26 (KISIM B - GÜNCEL v27.1 - HACİM & R/Ö KİLİTLİ) ====================
     sonuc_dict = {
         "Hisse": temiz,
         "Karar / Sinyal": karar,
@@ -4218,6 +4218,7 @@ def hisse_analiz_et(
     )
     dusuk_hacim_uyari = bool(hacim_x < 0.85 and not sikisma_veya_patlama_aktif_s)
     dusuk_kalite_uyari = bool(sonuc_dict["Kalite Endeksi"] < 46 and not sikisma_veya_patlama_aktif_s)
+    dar_rr_uyari = bool(rr_oran < 1.0 or int(sonuc_dict.get("Önerilen Lot") or 0) <= 0)
 
     if (
         kontrol["Kontrol Zekası Puanı"] < 45
@@ -4227,6 +4228,7 @@ def hisse_analiz_et(
         or kap_skor_etki < 0
         or dusuk_hacim_uyari
         or dusuk_kalite_uyari
+        or dar_rr_uyari
         or uzun_vade_bilanco_zayif
     ):
         if kontrol["Kontrol Zekası Puanı"] < 40 or kap_skor_etki < 0:
@@ -4253,6 +4255,8 @@ def hisse_analiz_et(
                 neden_etiket = "Para Girişi Zayıf"
             elif dusuk_hacim_uyari:
                 neden_etiket = f"Hacim {hacim_x:.1f}x < 0.85x"
+            elif dar_rr_uyari:
+                neden_etiket = f"Risk/Ödül 1:{rr_oran}"
             elif dusuk_kalite_uyari:
                 neden_etiket = f"Kalite {sonuc_dict['Kalite Endeksi']}/46"
             else:
