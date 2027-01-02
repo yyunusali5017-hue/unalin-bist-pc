@@ -4793,7 +4793,7 @@ def robot_yorumlari_genis_goster(df_tablo, baslik="🤖 Robotun Sade Karar ve Yo
             kontrol_html = ""
             if kontrol_not and kontrol_not not in ("Standart görünüm", "Yeterli teknik veri yok"):
                 kontrol_html = (
-                    f"<div style='color:#90cdf4;font-size:0.83rem;margin-top:4px;'>"
+                    f"<div style='color:#0288d1;font-weight:500;font-size:0.83rem;margin-top:4px;'>"
                     f"🛡️ <b>Kontrol Notu:</b> {kontrol_not}</div>"
                 )
 
@@ -4804,7 +4804,7 @@ def robot_yorumlari_genis_goster(df_tablo, baslik="🤖 Robotun Sade Karar ve Yo
             plan_html = ""
             if satis_plani and satis_plani != "Pozisyon Önerilmiyor":
                 plan_html = (
-                    f"<div style='color:#69f0ae;font-size:0.88rem;margin-top:5px;'>"
+                    f"<div style='color:#00a844;font-weight:600;font-size:0.88rem;margin-top:5px;'>"
                     f"<b>📋 İşlem Planı:</b> {satis_plani}</div>"
                 )
 
