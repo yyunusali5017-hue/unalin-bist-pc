@@ -7910,9 +7910,9 @@ with sekme6:
                     try:
                         v = float(val)
                         if v > 0:
-                            return "background-color: rgba(0, 200, 83, 0.25); color: #00e676; font-weight: 700;"
+                            return "color: #00e676; font-weight: 700;"
                         elif v < 0:
-                            return "background-color: rgba(255, 82, 82, 0.25); color: #ff5252; font-weight: 700;"
+                            return "color: #ff5252; font-weight: 700;"
                     except Exception:
                         pass
                     return ""
