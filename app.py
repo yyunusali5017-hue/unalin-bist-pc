@@ -5065,13 +5065,7 @@ if xu_fiyat > 0:
             f"{sektor_bilgi_txt}"
         )
 
-sekme1, sekme2, sekme3, sekme4, sekme5 = st.tabs((
-    "🔍 Tarama",
-    "🌅 Yarın Açılış",
-    "🎯 Tekil Analiz",
-    "⚖️ Kıyaslama",
-    "💼 Portföy"
-))
+sekme1, sekme2, sekme3, sekme4, sekme5, sekme6 = st.tabs(("🔍 Tarama", "🌅 Yarın Açılış", "🎯 Tekil Analiz", "⚖️ Kıyaslama", "💼 Portföy", "📊 Piyasa Özeti"))
 # ==================== PARÇA 20 / 26 (2. YARI - v27.0 - MOD BAĞLANTILI TARAMA AYARLARI) ====================
 with sekme1:
     st.markdown("##### 📊 Kurumsal Analist & Teknik Tarama Stratejileri (Tıkla & Tara)")
@@ -7862,6 +7856,71 @@ with sekme2:
                     bos_yg.to_csv(yarin_kayit_dosyasi, index=False)
                     st.session_state.yarin_gecmis_df = bos_yg
                     st.rerun()
+
+
+with sekme6:
+    st.subheader("📊 BIST Günün Liderleri (Yükselenler, Düşenler & Hacim)")
+    po_col1, po_col2, po_col3 = st.columns((1.2, 1.2, 1.6))
+    with po_col1:
+        po_bist100 = st.checkbox("🏛️ Sadece BIST 100", value=False, key="po_bist100_chk")
+    with po_col2:
+        po_adet = st.selectbox("Liste Uzunluğu", [10, 15, 20], index=0, key="po_adet_sec")
+    with po_col3:
+        if st.button("🔄 Piyasa Özetini Yenile", use_container_width=True, key="po_yenile_btn"):
+            _tradingview_bist_temel_cek.clear()
+            st.rerun()
+
+    tv_ozet_map = _tradingview_bist_temel_cek()
+    if tv_ozet_map:
+        ozet_satirlar = []
+        for kod_o, veri_o in tv_ozet_map.items():
+            if po_bist100 and kod_o not in BIST100_DERINLIKLI:
+                continue
+            sf = veri_o.get("son_fiyat")
+            of = veri_o.get("onceki_fiyat")
+            hc = veri_o.get("hacim") or 0.0
+            if sf and of and sf > 0 and of > 0:
+                deg_yz = ((sf - of) / of) * 100.0
+                tl_hacim_m = (sf * hc) / 1_000_000.0
+                ozet_satirlar.append({
+                    "Hisse": kod_o,
+                    "Fiyat (₺)": round(sf, 2),
+                    "Değişim (%)": round(deg_yz, 2),
+                    "Hacim (Milyon ₺)": round(tl_hacim_m, 1),
+                    "F/K": veri_o.get("fk")
+                })
+
+        if ozet_satirlar:
+            df_po = pd.DataFrame(ozet_satirlar)
+            tab_yukselen, tab_dusen, tab_hacim = st.tabs((
+                f"🚀 En Çok Yükselenler (Top {po_adet})",
+                f"🔻 En Çok Düşenler (Top {po_adet})",
+                f"💰 En Yüksek Hacimliler (Top {po_adet})"
+            ))
+            po_sutun_ayar = {
+                "Sıra": st.column_config.NumberColumn("#", format="%d", width=35),
+                "Hisse": st.column_config.TextColumn("Hisse", width=70),
+                "Fiyat (₺)": st.column_config.NumberColumn("Fiyat", format="%.2f ₺", width=85),
+                "Değişim (%)": st.column_config.NumberColumn("Değişim", format="%.2f%%", width=85),
+                "Hacim (Milyon ₺)": st.column_config.NumberColumn("TL Hacim", format="%.1f Mn ₺", width=105),
+                "F/K": st.column_config.NumberColumn("F/K", format="%.2f", width=65)
+            }
+            with tab_yukselen:
+                df_y = df_po.sort_values(by=["Değişim (%)", "Hacim (Milyon ₺)"], ascending=[False, False]).head(po_adet).reset_index(drop=True)
+                df_y.insert(0, "Sıra", range(1, len(df_y) + 1))
+                st.dataframe(df_y, use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+            with tab_dusen:
+                df_d = df_po.sort_values(by=["Değişim (%)", "Hacim (Milyon ₺)"], ascending=[True, False]).head(po_adet).reset_index(drop=True)
+                df_d.insert(0, "Sıra", range(1, len(df_d) + 1))
+                st.dataframe(df_d, use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+            with tab_hacim:
+                df_h = df_po.sort_values(by=["Hacim (Milyon ₺)", "Değişim (%)"], ascending=[False, False]).head(po_adet).reset_index(drop=True)
+                df_h.insert(0, "Sıra", range(1, len(df_h) + 1))
+                st.dataframe(df_h, use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+        else:
+            st.warning("Filtreye uygun piyasa verisi bulunamadı.")
+    else:
+        st.warning("Anlık piyasa özeti şu an alınamadı, lütfen 'Yenile' butonuna basın.")
 
 if canli_seans_modu:
     tz_canli = pytz.timezone("Europe/Istanbul")
