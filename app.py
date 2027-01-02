@@ -7901,27 +7901,56 @@ with sekme6:
                 "Sıra": st.column_config.NumberColumn("#", format="%d", width=35),
                 "Hisse": st.column_config.TextColumn("Hisse", width=70),
                 "Fiyat (₺)": st.column_config.NumberColumn("Fiyat", format="%.2f ₺", width=85),
-                "Değişim (%)": st.column_config.NumberColumn("Değişim", format="%.2f%%", width=85),
                 "Hacim (Milyon ₺)": st.column_config.NumberColumn("TL Hacim", format="%.1f Mn ₺", width=105),
                 "F/K": st.column_config.NumberColumn("F/K", format="%.2f", width=65)
             }
+
+            def _po_renk_stili(df_tablo):
+                def _hucre_renk(val):
+                    try:
+                        v = float(val)
+                        if v > 0:
+                            return "background-color: rgba(0, 200, 83, 0.25); color: #00e676; font-weight: 700;"
+                        elif v < 0:
+                            return "background-color: rgba(255, 82, 82, 0.25); color: #ff5252; font-weight: 700;"
+                    except Exception:
+                        pass
+                    return ""
+
+                def _yuzde_bicim(val):
+                    try:
+                        v = float(val)
+                        if v > 0:
+                            return f"🟢 +%{v:.2f}"
+                        elif v < 0:
+                            return f"🔴 %{v:.2f}"
+                        return f"• %{v:.2f}"
+                    except Exception:
+                        return str(val)
+
+                styler = df_tablo.style.format({"Değişim (%)": _yuzde_bicim})
+                if hasattr(styler, "map"):
+                    return styler.map(_hucre_renk, subset=["Değişim (%)"])
+                return styler.applymap(_hucre_renk, subset=["Değişim (%)"])
+
             with tab_yukselen:
                 df_y = df_po.sort_values(by=["Değişim (%)", "Hacim (Milyon ₺)"], ascending=[False, False]).head(po_adet).reset_index(drop=True)
                 df_y.insert(0, "Sıra", range(1, len(df_y) + 1))
-                st.dataframe(df_y, use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+                st.dataframe(_po_renk_stili(df_y), use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+
             with tab_dusen:
                 df_d = df_po.sort_values(by=["Değişim (%)", "Hacim (Milyon ₺)"], ascending=[True, False]).head(po_adet).reset_index(drop=True)
                 df_d.insert(0, "Sıra", range(1, len(df_d) + 1))
-                st.dataframe(df_d, use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+                st.dataframe(_po_renk_stili(df_d), use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+
             with tab_hacim:
                 df_h = df_po.sort_values(by=["Hacim (Milyon ₺)", "Değişim (%)"], ascending=[False, False]).head(po_adet).reset_index(drop=True)
                 df_h.insert(0, "Sıra", range(1, len(df_h) + 1))
-                st.dataframe(df_h, use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
+                st.dataframe(_po_renk_stili(df_h), use_container_width=True, hide_index=True, column_config=po_sutun_ayar)
         else:
             st.warning("Filtreye uygun piyasa verisi bulunamadı.")
     else:
         st.warning("Anlık piyasa özeti şu an alınamadı, lütfen 'Yenile' butonuna basın.")
-
 if canli_seans_modu:
     tz_canli = pytz.timezone("Europe/Istanbul")
     simdi_canli = datetime.now(tz_canli)
