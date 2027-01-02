@@ -4779,6 +4779,22 @@ def robot_yorumlari_genis_goster(df_tablo, baslik="🤖 Robotun Sade Karar ve Yo
             except Exception:
                 pass
 
+            try:
+                rg_val = satir.get("Rölatif Güç (%)")
+                if pd.notna(rg_val):
+                    ek_detaylar.append(f"⚖️ <b>BIST100 Farkı:</b> %{float(rg_val):+.2f}")
+            except Exception:
+                pass
+
+            try:
+                du_val = satir.get("Dirence Uzaklık (%)")
+                if pd.notna(du_val):
+                    d_uz = float(du_val)
+                    d_metin = f"+%{d_uz:.1f} açık" if d_uz > 0 else "20G Zirve Aşıldı"
+                    ek_detaylar.append(f"🚧 <b>Direnç Önü:</b> {d_metin}")
+            except Exception:
+                pass
+
             if sektor_txt and "Veri Yok" not in sektor_txt:
                 ek_detaylar.append(f"🏛️ <b>Sektör:</b> {sektor_txt}")
 
@@ -4801,11 +4817,24 @@ def robot_yorumlari_genis_goster(df_tablo, baslik="🤖 Robotun Sade Karar ve Yo
             pddd_metin = f" • <b>PD/DD:</b> {pddd_val}" if pd.notna(pddd_val) and pddd_val is not None else ""
             kalite_metin = f" • <b>Kalite:</b> {int(kalite_val)}/100" if pd.notna(kalite_val) else ""
 
+            tl_kar_risk_ek = ""
+            try:
+                lot_k = int(satir.get("Önerilen Lot") or 0)
+                f_k = float(fiyat)
+                h1_k = float(h1_f)
+                s_k = float(stop_f)
+                if lot_k > 0 and f_k > 0 and h1_k > f_k and s_k > 0:
+                    beklenen_kar_tl = (h1_k - f_k) * lot_k
+                    olasi_risk_tl = max(0.0, (f_k - s_k) * lot_k)
+                    tl_kar_risk_ek = f" &nbsp;|&nbsp; 💰 <b>{lot_k} Lot Hedef 1 Kârı:</b> +{beklenen_kar_tl:,.0f} ₺ (Stop Riski: -{olasi_risk_tl:,.0f} ₺)"
+            except Exception:
+                pass
+
             plan_html = ""
             if satis_plani and satis_plani != "Pozisyon Önerilmiyor":
                 plan_html = (
                     f"<div style='color:#00a844;font-weight:600;font-size:0.88rem;margin-top:5px;'>"
-                    f"<b>📋 İşlem Planı:</b> {satis_plani}</div>"
+                    f"<b>📋 İşlem Planı:</b> {satis_plani}{tl_kar_risk_ek}</div>"
                 )
 
             al_bolge_metin = str(al_bolge)
@@ -4831,6 +4860,7 @@ def robot_yorumlari_genis_goster(df_tablo, baslik="🤖 Robotun Sade Karar ve Yo
                 f"{plan_html}"
                 f"<div style='color:var(--text-color);opacity:0.78;font-size:0.84rem;margin-top:6px;'>"
                 f"<b>{bolge_baslik}:</b> {al_bolge_goster} • <b>Stop:</b> {stop_f} ₺ • "
+                f"<b>İz Süren:</b> {satir.get('İz Süren Stop', '-')} ₺ • "
                 f"<b>Hedef 1:</b> {h1_f} ₺ • <b>Hedef 2:</b> {h2_f} ₺"
                 f"{fk_metin}{pddd_metin}{kalite_metin}</div>"
                 f"</div>"
