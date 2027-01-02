@@ -7921,10 +7921,8 @@ with sekme6:
                     try:
                         v = float(val)
                         if v > 0:
-                            return f"🟢 +%{v:.2f}"
-                        elif v < 0:
-                            return f"🔴 %{v:.2f}"
-                        return f"• %{v:.2f}"
+                            return f"+%{v:.2f}"
+                        return f"%{v:.2f}"
                     except Exception:
                         return str(val)
 
